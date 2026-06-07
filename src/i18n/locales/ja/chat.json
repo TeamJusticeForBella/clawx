@@ -37,5 +37,9 @@
         "withinTwoWeeks": "2週間以内",
         "withinMonth": "1か月以内",
         "older": "1か月より前"
+    },
+    "lightbox": {
+        "showInFolder": "フォルダで表示",
+        "close": "閉じる"
     }
 }
