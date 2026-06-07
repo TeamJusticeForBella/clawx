@@ -117,6 +117,11 @@ export function getOpenClawResolvedDir(): string {
 }
 
 /**
+ * Directory for outbound media staged by ClawX (e.g. for chat attachments)
+ */
+export const OUTBOUND_DIR = join(homedir(), '.openclaw', 'media', 'outbound');
+
+/**
  * Get OpenClaw entry script path (openclaw.mjs)
  */
 export function getOpenClawEntryPath(): string {
