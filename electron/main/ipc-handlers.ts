@@ -12,7 +12,7 @@ import { ClawHubService, ClawHubSearchParams, ClawHubInstallParams, ClawHubUnins
 import {
   type ProviderConfig,
 } from '../utils/secure-storage';
-import { getOpenClawStatus, getOpenClawDir, getOpenClawConfigDir, getOpenClawSkillsDir, ensureDir } from '../utils/paths';
+import { getOpenClawStatus, getOpenClawDir, getOpenClawConfigDir, getOpenClawSkillsDir, ensureDir, OUTBOUND_DIR } from '../utils/paths';
 import { getOpenClawCliCommand } from '../utils/openclaw-cli';
 import { getAllSettings, getSetting, resetSettings, setSetting, type AppSettings } from '../utils/store';
 import {
@@ -45,6 +45,7 @@ import { deviceOAuthManager, OAuthProviderType } from '../utils/device-oauth';
 import { browserOAuthManager, type BrowserOAuthProviderType } from '../utils/browser-oauth';
 import { applyProxySettings } from './proxy';
 import { syncLaunchAtStartupSettingFromStore } from './launch-at-startup';
+import { validateExternalUrl, validateShellPath } from '../utils/shell-security';
 import { proxyAwareFetch } from '../utils/proxy-fetch';
 import { getRecentTokenUsageHistory } from '../utils/token-usage';
 import { getProviderService } from '../services/providers/provider-service';
@@ -1989,16 +1990,28 @@ function registerProviderHandlers(gatewayManager: GatewayManager): void {
 function registerShellHandlers(): void {
   // Open external URL
   ipcMain.handle('shell:openExternal', async (_, url: string) => {
+    if (!validateExternalUrl(url)) {
+      logger.warn(`Blocked attempt to open invalid external URL: ${url}`);
+      return;
+    }
     await shell.openExternal(url);
   });
 
   // Open path in file explorer
   ipcMain.handle('shell:showItemInFolder', async (_, path: string) => {
+    if (!validateShellPath(path)) {
+      logger.warn(`Blocked attempt to show item in folder for unauthorized path: ${path}`);
+      return;
+    }
     shell.showItemInFolder(path);
   });
 
   // Open path
   ipcMain.handle('shell:openPath', async (_, path: string) => {
+    if (!validateShellPath(path)) {
+      logger.warn(`Blocked attempt to open unauthorized path: ${path}`);
+      return 'PERMISSION_DENIED';
+    }
     return await shell.openPath(path);
   });
 }
@@ -2272,8 +2285,6 @@ function mimeToExt(mimeType: string): string {
   }
   return '';
 }
-
-const OUTBOUND_DIR = join(homedir(), '.openclaw', 'media', 'outbound');
 
 /**
  * Generate a preview data URL for image files.
