@@ -4,7 +4,7 @@
  * via gateway:rpc IPC. Session selector, thinking toggle, and refresh
  * are in the toolbar; messages render with markdown + streaming.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { useChatStore, type RawMessage } from '@/stores/chat';
 import { useGatewayStore } from '@/stores/gateway';
@@ -43,6 +43,15 @@ export function Chat() {
   const [streamingTimestamp, setStreamingTimestamp] = useState<number>(0);
   const minLoading = useMinLoading(loading && messages.length > 0);
   const { contentRef, scrollRef } = useStickToBottomInstant(currentSessionKey);
+
+  // Memoized historical messages to skip redundant reconciliation during streaming
+  const memoizedMessages = useMemo(() => messages.map((msg, idx) => (
+    <ChatMessage
+      key={msg.id || `msg-${idx}`}
+      message={msg}
+      showThinking={showThinking}
+    />
+  )), [messages, showThinking]);
 
   // Load data when gateway is running.
   // When the store already holds messages for this session (i.e. the user
@@ -104,13 +113,7 @@ export function Chat() {
             <WelcomeScreen />
           ) : (
             <>
-              {messages.map((msg, idx) => (
-                <ChatMessage
-                  key={msg.id || `msg-${idx}`}
-                  message={msg}
-                  showThinking={showThinking}
-                />
-              ))}
+              {memoizedMessages}
 
               {/* Streaming message */}
               {shouldRenderStreaming && (
