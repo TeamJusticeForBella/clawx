@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ChatInput } from '@/pages/Chat/ChatInput';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 const { agentsState, chatState, gatewayState } = vi.hoisted(() => ({
   agentsState: {
@@ -91,9 +92,13 @@ describe('ChatInput agent targeting', () => {
       },
     ];
 
-    render(<ChatInput onSend={vi.fn()} />);
+    render(
+      <TooltipProvider>
+        <ChatInput onSend={vi.fn()} />
+      </TooltipProvider>
+    );
 
-    expect(screen.queryByTitle('Choose agent')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Choose agent')).not.toBeInTheDocument();
   });
 
   it('lets the user select an agent target and sends it with the message', () => {
@@ -123,15 +128,19 @@ describe('ChatInput agent targeting', () => {
       },
     ];
 
-    render(<ChatInput onSend={onSend} />);
+    render(
+      <TooltipProvider>
+        <ChatInput onSend={onSend} />
+      </TooltipProvider>
+    );
 
-    fireEvent.click(screen.getByTitle('Choose agent'));
+    fireEvent.click(screen.getByLabelText('Choose agent'));
     fireEvent.click(screen.getByText('Research'));
 
     expect(screen.getByText('@Research')).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hello direct agent' } });
-    fireEvent.click(screen.getByTitle('Send'));
+    fireEvent.click(screen.getByLabelText('Send'));
 
     expect(onSend).toHaveBeenCalledWith('Hello direct agent', undefined, 'research');
   });
