@@ -2,7 +2,12 @@
  * IPC Handlers
  * Registers all IPC handlers for main-renderer communication
  */
-import { ipcMain, BrowserWindow, shell, dialog, app, nativeImage } from 'electron';
+import { ipcMain, BrowserWindow, dialog, app, nativeImage } from 'electron';
+import {
+  safeOpenExternal,
+  safeOpenPath,
+  safeShowItemInFolder,
+} from '../utils/shell-security';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, extname, basename } from 'node:path';
@@ -1989,17 +1994,17 @@ function registerProviderHandlers(gatewayManager: GatewayManager): void {
 function registerShellHandlers(): void {
   // Open external URL
   ipcMain.handle('shell:openExternal', async (_, url: string) => {
-    await shell.openExternal(url);
+    await safeOpenExternal(url);
   });
 
   // Open path in file explorer
   ipcMain.handle('shell:showItemInFolder', async (_, path: string) => {
-    shell.showItemInFolder(path);
+    safeShowItemInFolder(path);
   });
 
   // Open path
   ipcMain.handle('shell:openPath', async (_, path: string) => {
-    return await shell.openPath(path);
+    return await safeOpenPath(path);
   });
 }
 
