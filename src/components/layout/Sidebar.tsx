@@ -25,6 +25,7 @@ import { useChatStore } from '@/stores/chat';
 import { useGatewayStore } from '@/stores/gateway';
 import { useAgentsStore } from '@/stores/agents';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { hostApiFetch } from '@/lib/host-api';
@@ -48,40 +49,67 @@ interface NavItemProps {
   onClick?: () => void;
 }
 
+function TooltipWrapper({
+  children,
+  label,
+  collapsed,
+}: {
+  children: React.ReactElement;
+  label: string;
+  collapsed: boolean;
+}) {
+  if (!collapsed) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">
+        <p>{label}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function NavItem({ to, icon, label, badge, collapsed, onClick }: NavItemProps) {
   return (
-    <NavLink
-      to={to}
-      onClick={onClick}
-      className={({ isActive }) =>
-        cn(
-          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors',
-          'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
-          isActive
-            ? 'bg-black/5 dark:bg-white/10 text-foreground'
-            : '',
-          collapsed && 'justify-center px-0'
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <div className={cn("flex shrink-0 items-center justify-center", isActive ? "text-foreground" : "text-muted-foreground")}>
-            {icon}
-          </div>
-          {!collapsed && (
-            <>
-              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{label}</span>
-              {badge && (
-                <Badge variant="secondary" className="ml-auto shrink-0">
-                  {badge}
-                </Badge>
+    <TooltipWrapper label={label} collapsed={!!collapsed}>
+      <NavLink
+        to={to}
+        onClick={onClick}
+        className={({ isActive }) =>
+          cn(
+            'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors',
+            'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
+            isActive ? 'bg-black/5 dark:bg-white/10 text-foreground' : '',
+            collapsed && 'justify-center px-0'
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <div
+              className={cn(
+                'flex shrink-0 items-center justify-center',
+                isActive ? 'text-foreground' : 'text-muted-foreground'
               )}
-            </>
-          )}
-        </>
-      )}
-    </NavLink>
+            >
+              {icon}
+            </div>
+            {!collapsed && (
+              <>
+                <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                  {label}
+                </span>
+                {badge && (
+                  <Badge variant="secondary" className="ml-auto shrink-0">
+                    {badge}
+                  </Badge>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </NavLink>
+    </TooltipWrapper>
   );
 }
 
@@ -235,6 +263,8 @@ export function Sidebar() {
           size="icon"
           className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+          aria-label={sidebarCollapsed ? t('actions.show') : t('actions.hide')}
+          title={sidebarCollapsed ? t('actions.show') : t('actions.hide')}
         >
           {sidebarCollapsed ? (
             <PanelLeft className="h-[18px] w-[18px]" />
@@ -246,23 +276,29 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex flex-col px-2 gap-0.5">
-        <button
-          onClick={() => {
-            const { messages } = useChatStore.getState();
-            if (messages.length > 0) newSession();
-            navigate('/');
-          }}
-          className={cn(
-            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors mb-2',
-            'bg-black/5 dark:bg-accent shadow-none border border-transparent text-foreground',
-            sidebarCollapsed && 'justify-center px-0',
-          )}
-        >
-          <div className="flex shrink-0 items-center justify-center text-foreground/80">
-            <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
-          </div>
-          {!sidebarCollapsed && <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.newChat')}</span>}
-        </button>
+        <TooltipWrapper label={t('sidebar.newChat')} collapsed={sidebarCollapsed}>
+          <button
+            onClick={() => {
+              const { messages } = useChatStore.getState();
+              if (messages.length > 0) newSession();
+              navigate('/');
+            }}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors mb-2',
+              'bg-black/5 dark:bg-accent shadow-none border border-transparent text-foreground',
+              sidebarCollapsed && 'justify-center px-0'
+            )}
+          >
+            <div className="flex shrink-0 items-center justify-center text-foreground/80">
+              <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
+            </div>
+            {!sidebarCollapsed && (
+              <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">
+                {t('sidebar.newChat')}
+              </span>
+            )}
+          </button>
+        </TooltipWrapper>
 
         {navItems.map((item) => (
           <NavItem
@@ -332,7 +368,8 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="p-2 mt-auto">
-        <NavLink
+        <TooltipWrapper label={t('sidebar.settings')} collapsed={sidebarCollapsed}>
+          <NavLink
             to="/settings"
             className={({ isActive }) =>
               cn(
@@ -343,35 +380,49 @@ export function Sidebar() {
               )
             }
           >
-          {({ isActive }) => (
-            <>
-              <div className={cn("flex shrink-0 items-center justify-center", isActive ? "text-foreground" : "text-muted-foreground")}>
-                <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2} />
-              </div>
-              {!sidebarCollapsed && <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.settings')}</span>}
-            </>
-          )}
-        </NavLink>
+            {({ isActive }) => (
+              <>
+                <div
+                  className={cn(
+                    'flex shrink-0 items-center justify-center',
+                    isActive ? 'text-foreground' : 'text-muted-foreground'
+                  )}
+                >
+                  <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2} />
+                </div>
+                {!sidebarCollapsed && (
+                  <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                    {t('sidebar.settings')}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        </TooltipWrapper>
 
-        <Button
-          variant="ghost"
-          className={cn(
-            'flex items-center gap-2.5 rounded-lg px-2.5 py-2 h-auto text-[14px] font-medium transition-colors w-full mt-1',
-            'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
-            sidebarCollapsed ? 'justify-center px-0' : 'justify-start'
-          )}
-          onClick={openDevConsole}
-        >
-          <div className="flex shrink-0 items-center justify-center text-muted-foreground">
-            <Terminal className="h-[18px] w-[18px]" strokeWidth={2} />
-          </div>
-          {!sidebarCollapsed && (
-            <>
-              <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('common:sidebar.openClawPage')}</span>
-              <ExternalLink className="h-3 w-3 shrink-0 ml-auto opacity-50 text-muted-foreground" />
-            </>
-          )}
-        </Button>
+        <TooltipWrapper label={t('common:sidebar.openClawPage')} collapsed={sidebarCollapsed}>
+          <Button
+            variant="ghost"
+            className={cn(
+              'flex items-center gap-2.5 rounded-lg px-2.5 py-2 h-auto text-[14px] font-medium transition-colors w-full mt-1',
+              'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
+              sidebarCollapsed ? 'justify-center px-0' : 'justify-start'
+            )}
+            onClick={openDevConsole}
+          >
+            <div className="flex shrink-0 items-center justify-center text-muted-foreground">
+              <Terminal className="h-[18px] w-[18px]" strokeWidth={2} />
+            </div>
+            {!sidebarCollapsed && (
+              <>
+                <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">
+                  {t('common:sidebar.openClawPage')}
+                </span>
+                <ExternalLink className="h-3 w-3 shrink-0 ml-auto opacity-50 text-muted-foreground" />
+              </>
+            )}
+          </Button>
+        </TooltipWrapper>
       </div>
 
       <ConfirmDialog
