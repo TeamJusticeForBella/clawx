@@ -1,0 +1,3 @@
+## 2026-06-13 - State Isolation for High-Frequency Updates
+**Learning:** In this Electron/React architecture, AI streaming events update the Zustand store at a high frequency. When these state variables are consumed at the top level of a large component like `Chat`, it triggers a full re-render of the message list on every token, which is O(N) where N is the number of messages.
+**Action:** Always isolate high-frequency state (like `streamingMessage` or `streamingTools`) into dedicated, small leaf components (e.g., `StreamingArea`). This ensures that only the streaming content re-renders, keeping the main UI thread responsive even in long conversations.
