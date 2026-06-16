@@ -10,6 +10,8 @@
         "settings": "設定",
         "devConsole": "開発者コンソール",
         "models": "モデル",
+        "expandSidebar": "サイドバーを展開",
+        "collapseSidebar": "サイドバーを折りたたむ",
         "deleteSessionConfirm": "セッション \"{{label}}\" を削除してもよろしいですか？",
         "openClawPage": "OpenClaw ページ"
     },
