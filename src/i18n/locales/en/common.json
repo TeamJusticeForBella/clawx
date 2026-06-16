@@ -10,6 +10,8 @@
         "settings": "Settings",
         "devConsole": "Developer Console",
         "models": "Models",
+        "expandSidebar": "Expand Sidebar",
+        "collapseSidebar": "Collapse Sidebar",
         "deleteSessionConfirm": "Are you sure you want to delete session \"{{label}}\"?",
         "openClawPage": "OpenClaw Page"
     },
