@@ -5,8 +5,9 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { app, shell } from 'electron';
+import { app } from 'electron';
 import { getOpenClawConfigDir, ensureDir, getClawHubCliBinPath, getClawHubCliEntryPath, quoteForCmd } from '../utils/paths';
+import { isSafePath, safeOpenPath } from '../utils/shell-security';
 
 export interface ClawHubSearchParams {
     query: string;
@@ -417,9 +418,14 @@ export class ClawHubService {
             }
         }
 
+        if (!isSafePath(targetFile)) {
+            console.warn(`Blocked attempt to open unsafe skill path: ${targetFile}`);
+            throw new Error('Blocked: Path is outside of allowed directories');
+        }
+
         try {
             // Open file with default application
-            await shell.openPath(targetFile);
+            await safeOpenPath(targetFile);
             return true;
         } catch (error) {
             console.error('Failed to open skill readme:', error);
@@ -435,7 +441,13 @@ export class ClawHubService {
         if (!skillDir) {
             throw new Error('Skill directory not found');
         }
-        const openResult = await shell.openPath(skillDir);
+
+        if (!isSafePath(skillDir)) {
+            console.warn(`Blocked attempt to open unsafe skill path: ${skillDir}`);
+            throw new Error('Blocked: Path is outside of allowed directories');
+        }
+
+        const openResult = await safeOpenPath(skillDir);
         if (openResult) {
             throw new Error(openResult);
         }

@@ -4,6 +4,7 @@
  */
 import { ipcMain, BrowserWindow, dialog, app, nativeImage } from 'electron';
 import {
+  isSafePath,
   safeOpenExternal,
   safeOpenPath,
   safeShowItemInFolder,
@@ -2390,6 +2391,11 @@ function registerFileHandlers(): void {
 
       const fsP = await import('fs/promises');
       if (params.filePath) {
+        if (!isSafePath(params.filePath)) {
+          logger.warn(`Blocked attempt to save unsafe path: ${params.filePath}`);
+          return { success: false, error: 'Blocked: Path is outside of allowed directories' };
+        }
+
         try {
           await fsP.access(params.filePath);
           await fsP.copyFile(params.filePath, result.filePath);
@@ -2412,6 +2418,12 @@ function registerFileHandlers(): void {
     const fsP = await import('fs/promises');
     const results: Record<string, { preview: string | null; fileSize: number }> = {};
     for (const { filePath, mimeType } of paths) {
+      if (!isSafePath(filePath)) {
+        logger.warn(`Blocked attempt to get thumbnail for unsafe path: ${filePath}`);
+        results[filePath] = { preview: null, fileSize: 0 };
+        continue;
+      }
+
       try {
         const s = await fsP.stat(filePath);
         let preview: string | null = null;
@@ -2527,6 +2539,11 @@ function registerSessionHandlers(): void {
 
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       logger.info(`[session:delete] file: ${resolvedSrcPath}`);
+
+      if (!isSafePath(resolvedSrcPath)) {
+        logger.warn(`Blocked attempt to delete unsafe session path: ${resolvedSrcPath}`);
+        return { success: false, error: 'Blocked: Path is outside of allowed directories' };
+      }
 
       // ── Step 2: rename the JSONL file ──
       try {
