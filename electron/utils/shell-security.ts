@@ -66,7 +66,8 @@ export function safeShowItemInFolder(filePath: string): void {
 }
 
 /**
- * Safely open a path.
+ * Safely open a path using Electron's shell.openPath.
+ * Validates that the path is within allowed application directories.
  */
 export async function safeOpenPath(filePath: string): Promise<string> {
   if (isSafePath(filePath)) {
