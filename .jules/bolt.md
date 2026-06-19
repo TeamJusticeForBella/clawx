@@ -1,0 +1,3 @@
+## 2026-06-19 - Streaming isolation for Chat component
+**Learning:** High-frequency state updates (like AI message streaming) in a parent component (like `Chat`) cause expensive re-renders of the entire message list and sibling components. Even with `React.memo` on message items, React still has to perform VDOM reconciliation for the entire list on every token update.
+**Action:** Isolate high-frequency streaming state and logic into dedicated sub-components (like `StreamingArea`). This limits re-renders to only the active streaming part of the UI, significantly improving performance in long conversations.
