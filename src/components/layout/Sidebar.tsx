@@ -185,33 +185,42 @@ export function Sidebar() {
     () => Object.fromEntries((agents ?? []).map((agent) => [agent.id, agent.name])),
     [agents],
   );
-  const sessionBuckets: Array<{ key: SessionBucketKey; label: string; sessions: typeof sessions }> = [
-    { key: 'today', label: t('chat:historyBuckets.today'), sessions: [] },
-    { key: 'yesterday', label: t('chat:historyBuckets.yesterday'), sessions: [] },
-    { key: 'withinWeek', label: t('chat:historyBuckets.withinWeek'), sessions: [] },
-    { key: 'withinTwoWeeks', label: t('chat:historyBuckets.withinTwoWeeks'), sessions: [] },
-    { key: 'withinMonth', label: t('chat:historyBuckets.withinMonth'), sessions: [] },
-    { key: 'older', label: t('chat:historyBuckets.older'), sessions: [] },
-  ];
-  const sessionBucketMap = Object.fromEntries(sessionBuckets.map((bucket) => [bucket.key, bucket])) as Record<
-    SessionBucketKey,
-    (typeof sessionBuckets)[number]
-  >;
+  const sessionBuckets = useMemo(() => {
+    const buckets: Array<{ key: SessionBucketKey; label: string; sessions: typeof sessions }> = [
+      { key: 'today', label: t('chat:historyBuckets.today'), sessions: [] },
+      { key: 'yesterday', label: t('chat:historyBuckets.yesterday'), sessions: [] },
+      { key: 'withinWeek', label: t('chat:historyBuckets.withinWeek'), sessions: [] },
+      { key: 'withinTwoWeeks', label: t('chat:historyBuckets.withinTwoWeeks'), sessions: [] },
+      { key: 'withinMonth', label: t('chat:historyBuckets.withinMonth'), sessions: [] },
+      { key: 'older', label: t('chat:historyBuckets.older'), sessions: [] },
+    ];
 
-  for (const session of [...sessions].sort((a, b) =>
-    (sessionLastActivity[b.key] ?? 0) - (sessionLastActivity[a.key] ?? 0)
-  )) {
-    const bucketKey = getSessionBucket(sessionLastActivity[session.key] ?? 0, nowMs);
-    sessionBucketMap[bucketKey].sessions.push(session);
-  }
+    // If the sidebar is collapsed, skip sorting and bucketization to save CPU.
+    if (sidebarCollapsed) return buckets;
 
-  const navItems = [
+    const bucketMap = Object.fromEntries(buckets.map((bucket) => [bucket.key, bucket])) as Record<
+      SessionBucketKey,
+      (typeof buckets)[number]
+    >;
+
+    // Sort sessions by last activity and place them into buckets.
+    // Optimization: Skips work when sidebar is collapsed.
+    for (const session of [...sessions].sort((a, b) =>
+      (sessionLastActivity[b.key] ?? 0) - (sessionLastActivity[a.key] ?? 0)
+    )) {
+      const bucketKey = getSessionBucket(sessionLastActivity[session.key] ?? 0, nowMs);
+      bucketMap[bucketKey].sessions.push(session);
+    }
+    return buckets;
+  }, [sessions, sessionLastActivity, nowMs, t, sidebarCollapsed]);
+
+  const navItems = useMemo(() => [
     { to: '/models', icon: <Cpu className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.models') },
     { to: '/agents', icon: <Bot className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.agents') },
     { to: '/channels', icon: <Network className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.channels') },
     { to: '/skills', icon: <Puzzle className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.skills') },
     { to: '/cron', icon: <Clock className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.cronTasks') },
-  ];
+  ], [t]);
 
   return (
     <aside
