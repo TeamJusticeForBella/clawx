@@ -46,11 +46,19 @@ export const ChatMessage = memo(function ChatMessage({
   const isUser = message.role === 'user';
   const role = typeof message.role === 'string' ? message.role.toLowerCase() : '';
   const isToolResult = role === 'toolresult' || role === 'tool_result';
-  const text = extractText(message);
-  const hasText = text.trim().length > 0;
-  const thinking = extractThinking(message);
-  const images = extractImages(message);
-  const tools = extractToolUse(message);
+
+  // Memoize content extraction to avoid redundant work on every render (e.g. tool updates)
+  const { text, hasText, thinking, images, tools } = useMemo(() => {
+    const t = extractText(message);
+    return {
+      text: t,
+      hasText: t.trim().length > 0,
+      thinking: extractThinking(message),
+      images: extractImages(message),
+      tools: extractToolUse(message),
+    };
+  }, [message]);
+
   const visibleThinking = showThinking ? thinking : null;
   const visibleTools = tools;
 
@@ -248,7 +256,7 @@ function formatDuration(durationMs?: number): string | null {
   return `${(durationMs / 1000).toFixed(1)}s`;
 }
 
-function ToolStatusBar({
+const ToolStatusBar = memo(function ToolStatusBar({
   tools,
 }: {
   tools: Array<{
@@ -290,11 +298,11 @@ function ToolStatusBar({
       })}
     </div>
   );
-}
+});
 
 // ── Assistant hover bar (timestamp + copy, shown on group hover) ─
 
-function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
+const AssistantHoverBar = memo(function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
   const [copied, setCopied] = useState(false);
 
   const copyContent = useCallback(() => {
@@ -318,11 +326,40 @@ function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: numb
       </Button>
     </div>
   );
-}
+});
 
 // ── Message Bubble ──────────────────────────────────────────────
 
-function MessageBubble({
+/** Stable ReactMarkdown components definition to prevent recreation on every render. */
+const MarkdownComponents = {
+  code({ className, children, ...props }: { className?: string; children: React.ReactNode }) {
+    const match = /language-(\w+)/.exec(className || '');
+    const isInline = !match && !className;
+    if (isInline) {
+      return (
+        <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
+          {children}
+        </code>
+      );
+    }
+    return (
+      <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
+        <code className={cn('text-sm font-mono', className)} {...props}>
+          {children}
+        </code>
+      </pre>
+    );
+  },
+  a({ href, children }: { href?: string; children: React.ReactNode }) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
+        {children}
+      </a>
+    );
+  },
+};
+
+const MessageBubble = memo(function MessageBubble({
   text,
   isUser,
   isStreaming,
@@ -347,33 +384,7 @@ function MessageBubble({
         <div className="prose prose-sm dark:prose-invert max-w-none break-words break-all">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
-            components={{
-              code({ className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || '');
-                const isInline = !match && !className;
-                if (isInline) {
-                  return (
-                    <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
-                      {children}
-                    </code>
-                  );
-                }
-                return (
-                  <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
-                    <code className={cn('text-sm font-mono', className)} {...props}>
-                      {children}
-                    </code>
-                  </pre>
-                );
-              },
-              a({ href, children }) {
-                return (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
-                    {children}
-                  </a>
-                );
-              },
-            }}
+            components={MarkdownComponents}
           >
             {text}
           </ReactMarkdown>
@@ -385,11 +396,11 @@ function MessageBubble({
 
     </div>
   );
-}
+});
 
 // ── Thinking Block ──────────────────────────────────────────────
 
-function ThinkingBlock({ content }: { content: string }) {
+const ThinkingBlock = memo(function ThinkingBlock({ content }: { content: string }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -410,7 +421,7 @@ function ThinkingBlock({ content }: { content: string }) {
       )}
     </div>
   );
-}
+});
 
 // ── File Card (for user-uploaded non-image files) ───────────────
 
@@ -430,7 +441,7 @@ function FileIcon({ mimeType, className }: { mimeType: string; className?: strin
   return <File className={className} />;
 }
 
-function FileCard({ file }: { file: AttachedFileMeta }) {
+const FileCard = memo(function FileCard({ file }: { file: AttachedFileMeta }) {
   const handleOpen = useCallback(() => {
     if (file.filePath) {
       invokeIpc('shell:openPath', file.filePath);
@@ -455,11 +466,11 @@ function FileCard({ file }: { file: AttachedFileMeta }) {
       </div>
     </div>
   );
-}
+});
 
 // ── Image Thumbnail (user bubble — square crop with zoom hint) ──
 
-function ImageThumbnail({
+const ImageThumbnail = memo(function ImageThumbnail({
   src,
   fileName,
   filePath,
@@ -486,11 +497,11 @@ function ImageThumbnail({
       </div>
     </div>
   );
-}
+});
 
 // ── Image Preview Card (assistant bubble — natural size with overlay actions) ──
 
-function ImagePreviewCard({
+const ImagePreviewCard = memo(function ImagePreviewCard({
   src,
   fileName,
   filePath,
@@ -517,11 +528,11 @@ function ImagePreviewCard({
       </div>
     </div>
   );
-}
+});
 
 // ── Image Lightbox ───────────────────────────────────────────────
 
-function ImageLightbox({
+const ImageLightbox = memo(function ImageLightbox({
   src,
   fileName,
   filePath,
@@ -595,11 +606,11 @@ function ImageLightbox({
     </div>,
     document.body,
   );
-}
+});
 
 // ── Tool Card ───────────────────────────────────────────────────
 
-function ToolCard({ name, input }: { name: string; input: unknown }) {
+const ToolCard = memo(function ToolCard({ name, input }: { name: string; input: unknown }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -620,4 +631,4 @@ function ToolCard({ name, input }: { name: string; input: unknown }) {
       )}
     </div>
   );
-}
+});
