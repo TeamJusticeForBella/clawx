@@ -1,0 +1,3 @@
+## 2025-05-15 - Standardize tooltips and improve accessibility in ChatInput
+**Learning:** Radix UI tooltips do not appear on disabled buttons because they have `pointer-events: none`. Wrapping the button in a `span` allows the tooltip to capture hover events even when the inner button is disabled. Additionally, using `aria-label` instead of `title` provides better accessibility for screen readers while still allowing for localized visual tooltips.
+**Action:** Always wrap disabled-able icon buttons in a `span` when using `Tooltip`, and prefer `aria-label` with `Tooltip` over the native `title` attribute for icon-only controls.
