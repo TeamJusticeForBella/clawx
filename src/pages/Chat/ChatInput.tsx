@@ -9,6 +9,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { SendHorizontal, Square, X, Paperclip, FileText, Film, Music, FileArchive, File, Loader2, AtSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import { hostApiFetch } from '@/lib/host-api';
 import { invokeIpc } from '@/lib/api-client';
@@ -558,6 +559,7 @@ function AttachmentPreview({
   attachment: FileAttachment;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation(['chat', 'common']);
   const isImage = attachment.mimeType.startsWith('image/') && attachment.preview;
 
   return (
@@ -599,12 +601,20 @@ function AttachmentPreview({
       )}
 
       {/* Remove button */}
-      <button
-        onClick={onRemove}
-        className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-      >
-        <X className="h-3 w-3" />
-      </button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={onRemove}
+            aria-label={t('common:actions.remove')}
+            className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 outline-none ring-2 ring-primary ring-offset-2 transition-opacity"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{t('common:actions.remove')}</p>
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }

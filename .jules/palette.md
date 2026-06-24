@@ -1,0 +1,3 @@
+## 2026-06-24 - Enhanced Attachment Removal UX
+**Learning:** Icon-only buttons in complex interaction areas (like the chat composer) benefit significantly from localized ARIA labels and tooltips to ensure they are both accessible to screen readers and intuitive for sighted users. Additionally, providing clear focus-visible states for hidden-by-default elements is crucial for keyboard navigation.
+**Action:** Always wrap icon-only buttons in a Tooltip component and provide a localized aria-label. Ensure that any buttons that use hover-based visibility (e.g., `opacity-0 group-hover:opacity-100`) also include a `focus-visible:opacity-100` class to support keyboard users.
