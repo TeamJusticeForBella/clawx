@@ -14,6 +14,36 @@ import { invokeIpc } from '@/lib/api-client';
 import type { RawMessage, AttachedFileMeta } from '@/stores/chat';
 import { extractText, extractThinking, extractImages, extractToolUse, formatTimestamp } from './message-utils';
 
+const REMARK_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS: React.ComponentProps<typeof ReactMarkdown>['components'] = {
+  code({ className, children, ...props }) {
+    const match = /language-(\w+)/.exec(className || '');
+    const isInline = !match && !className;
+    if (isInline) {
+      return (
+        <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
+          {children}
+        </code>
+      );
+    }
+    return (
+      <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
+        <code className={cn('text-sm font-mono', className)} {...props}>
+          {children}
+        </code>
+      </pre>
+    );
+  },
+  a({ href, children }) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
+        {children}
+      </a>
+    );
+  },
+};
+
 interface ChatMessageProps {
   message: RawMessage;
   showThinking: boolean;
@@ -248,7 +278,7 @@ function formatDuration(durationMs?: number): string | null {
   return `${(durationMs / 1000).toFixed(1)}s`;
 }
 
-function ToolStatusBar({
+const ToolStatusBar = memo(function ToolStatusBar({
   tools,
 }: {
   tools: Array<{
@@ -290,11 +320,11 @@ function ToolStatusBar({
       })}
     </div>
   );
-}
+});
 
 // ── Assistant hover bar (timestamp + copy, shown on group hover) ─
 
-function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
+const AssistantHoverBar = memo(function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
   const [copied, setCopied] = useState(false);
 
   const copyContent = useCallback(() => {
@@ -318,11 +348,11 @@ function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: numb
       </Button>
     </div>
   );
-}
+});
 
 // ── Message Bubble ──────────────────────────────────────────────
 
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   text,
   isUser,
   isStreaming,
@@ -346,34 +376,8 @@ function MessageBubble({
       ) : (
         <div className="prose prose-sm dark:prose-invert max-w-none break-words break-all">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              code({ className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || '');
-                const isInline = !match && !className;
-                if (isInline) {
-                  return (
-                    <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
-                      {children}
-                    </code>
-                  );
-                }
-                return (
-                  <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
-                    <code className={cn('text-sm font-mono', className)} {...props}>
-                      {children}
-                    </code>
-                  </pre>
-                );
-              },
-              a({ href, children }) {
-                return (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
-                    {children}
-                  </a>
-                );
-              },
-            }}
+            remarkPlugins={REMARK_PLUGINS}
+            components={MARKDOWN_COMPONENTS}
           >
             {text}
           </ReactMarkdown>
@@ -385,11 +389,11 @@ function MessageBubble({
 
     </div>
   );
-}
+});
 
 // ── Thinking Block ──────────────────────────────────────────────
 
-function ThinkingBlock({ content }: { content: string }) {
+const ThinkingBlock = memo(function ThinkingBlock({ content }: { content: string }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -404,13 +408,13 @@ function ThinkingBlock({ content }: { content: string }) {
       {expanded && (
         <div className="px-3 pb-3 text-muted-foreground">
           <div className="prose prose-sm dark:prose-invert max-w-none opacity-75">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{content}</ReactMarkdown>
           </div>
         </div>
       )}
     </div>
   );
-}
+});
 
 // ── File Card (for user-uploaded non-image files) ───────────────
 
@@ -599,7 +603,7 @@ function ImageLightbox({
 
 // ── Tool Card ───────────────────────────────────────────────────
 
-function ToolCard({ name, input }: { name: string; input: unknown }) {
+const ToolCard = memo(function ToolCard({ name, input }: { name: string; input: unknown }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -620,4 +624,4 @@ function ToolCard({ name, input }: { name: string; input: unknown }) {
       )}
     </div>
   );
-}
+});
