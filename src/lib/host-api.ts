@@ -140,6 +140,10 @@ function allowLocalhostFallback(): boolean {
 export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const startedAt = Date.now();
   const method = init?.method || 'GET';
+
+  // Warm up token cache for EventSource
+  void getHostApiToken();
+
   // In Electron renderer, always proxy through main process to avoid CORS.
   try {
     const response = await invokeIpc<HostApiProxyResponse>('hostapi:fetch', {
@@ -182,11 +186,16 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
   }
 
   // Browser-only fallback (non-Electron environments).
+  const token = await getHostApiToken();
+  const headers = headersToRecord(init?.headers);
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(`${HOST_API_BASE}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...(init?.headers || {}),
+      ...headers,
     },
   });
   trackUiEvent('hostapi.fetch', {
@@ -203,8 +212,32 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
   }
 }
 
+let cachedHostApiToken: string | null = null;
+
+async function getHostApiToken(): Promise<string | null> {
+  if (cachedHostApiToken) return cachedHostApiToken;
+  try {
+    cachedHostApiToken = await invokeIpc<string>('hostapi:getToken');
+    return cachedHostApiToken;
+  } catch {
+    return null;
+  }
+}
+
 export function createHostEventSource(path = '/api/events'): EventSource {
-  return new EventSource(`${HOST_API_BASE}${path}`);
+  // Use query parameter for EventSource token since it doesn't support custom headers
+  const url = new URL(`${HOST_API_BASE}${path}`);
+
+  // We can't await in a synchronous function, so we rely on the token being
+  // fetched during the first hostApiFetch which should happen before SSE.
+  // Or we use a placeholder and rely on the fact that the first fetch will
+  // warm up the cache.
+  // Alternatively, we can just use the cached value if it exists.
+  if (cachedHostApiToken) {
+    url.searchParams.set('token', cachedHostApiToken);
+  }
+
+  return new EventSource(url.toString());
 }
 
 export function getHostApiBase(): string {

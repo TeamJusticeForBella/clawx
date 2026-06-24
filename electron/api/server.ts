@@ -14,7 +14,8 @@ import { handleSkillRoutes } from './routes/skills';
 import { handleFileRoutes } from './routes/files';
 import { handleSessionRoutes } from './routes/sessions';
 import { handleCronRoutes } from './routes/cron';
-import { sendJson } from './route-utils';
+import { sendJson, setCorsHeaders } from './route-utils';
+import { getSetting } from '../utils/store';
 
 type RouteHandler = (
   req: IncomingMessage,
@@ -42,6 +43,30 @@ export function startHostApiServer(ctx: HostApiContext, port = PORTS.CLAWX_HOST_
   const server = createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+
+      // Allow OPTIONS for CORS preflight
+      if (req.method === 'OPTIONS') {
+        setCorsHeaders(res);
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+
+      // Token validation
+      const hostApiToken = await getSetting('hostApiToken');
+      const authHeader = req.headers.authorization;
+      const queryToken = requestUrl.searchParams.get('token');
+
+      const isAuthorized =
+        (authHeader === `Bearer ${hostApiToken}`) ||
+        (queryToken === hostApiToken);
+
+      if (!isAuthorized) {
+        logger.warn(`Unauthorized Host API request: ${req.method} ${requestUrl.pathname}`);
+        sendJson(res, 401, { success: false, error: 'Unauthorized' });
+        return;
+      }
+
       for (const handler of routeHandlers) {
         if (await handler(req, res, requestUrl, ctx)) {
           return;

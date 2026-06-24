@@ -10,16 +10,31 @@ describe('host-api', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     window.localStorage.removeItem('clawx:allow-localhost-fallback');
+    // Default mock for getToken
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      return Promise.resolve(undefined);
+    });
   });
 
   it('uses IPC proxy and returns unified envelope json', async () => {
-    invokeIpcMock.mockResolvedValueOnce({
-      ok: true,
-      data: {
-        status: 200,
-        ok: true,
-        json: { success: true },
-      },
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.resolve({
+          ok: true,
+          data: {
+            status: 200,
+            ok: true,
+            json: { success: true },
+          },
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     const { hostApiFetch } = await import('@/lib/host-api');
@@ -33,11 +48,19 @@ describe('host-api', () => {
   });
 
   it('supports legacy proxy envelope response', async () => {
-    invokeIpcMock.mockResolvedValueOnce({
-      success: true,
-      status: 200,
-      ok: true,
-      json: { ok: 1 },
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.resolve({
+          success: true,
+          status: 200,
+          ok: true,
+          json: { ok: 1 },
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     const { hostApiFetch } = await import('@/lib/host-api');
@@ -54,9 +77,17 @@ describe('host-api', () => {
     vi.stubGlobal('fetch', fetchMock);
     window.localStorage.setItem('clawx:allow-localhost-fallback', '1');
 
-    invokeIpcMock.mockResolvedValueOnce({
-      ok: false,
-      error: { message: 'No handler registered for hostapi:fetch' },
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.resolve({
+          ok: false,
+          error: { message: 'No handler registered for hostapi:fetch' },
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     const { hostApiFetch } = await import('@/lib/host-api');
@@ -70,11 +101,19 @@ describe('host-api', () => {
   });
 
   it('throws message from legacy non-ok envelope', async () => {
-    invokeIpcMock.mockResolvedValueOnce({
-      success: true,
-      ok: false,
-      status: 401,
-      json: { error: 'Invalid Authentication' },
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.resolve({
+          success: true,
+          ok: false,
+          status: 401,
+          json: { error: 'Invalid Authentication' },
+        });
+      }
+      return Promise.resolve(undefined);
     });
 
     const { hostApiFetch } = await import('@/lib/host-api');
@@ -90,7 +129,15 @@ describe('host-api', () => {
     vi.stubGlobal('fetch', fetchMock);
     window.localStorage.setItem('clawx:allow-localhost-fallback', '1');
 
-    invokeIpcMock.mockRejectedValueOnce(new Error('Invalid IPC channel: hostapi:fetch'));
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.reject(new Error('Invalid IPC channel: hostapi:fetch'));
+      }
+      return Promise.resolve(undefined);
+    });
 
     const { hostApiFetch } = await import('@/lib/host-api');
     const result = await hostApiFetch<{ fallback: boolean }>('/api/test');
@@ -110,7 +157,15 @@ describe('host-api', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    invokeIpcMock.mockRejectedValueOnce(new Error('Invalid IPC channel: hostapi:fetch'));
+    invokeIpcMock.mockImplementation((channel) => {
+      if (channel === 'hostapi:getToken') {
+        return Promise.resolve('test-token');
+      }
+      if (channel === 'hostapi:fetch') {
+        return Promise.reject(new Error('Invalid IPC channel: hostapi:fetch'));
+      }
+      return Promise.resolve(undefined);
+    });
 
     const { hostApiFetch } = await import('@/lib/host-api');
     await expect(hostApiFetch('/api/test')).rejects.toThrow('Invalid IPC channel: hostapi:fetch');

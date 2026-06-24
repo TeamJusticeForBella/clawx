@@ -25,6 +25,7 @@ const electronAPI = {
         'hostapi:fetch',
         'gateway:health',
         'gateway:getControlUiUrl',
+        'hostapi:getToken',
         // OpenClaw
         'openclaw:status',
         'openclaw:isReady',
