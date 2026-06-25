@@ -6,7 +6,15 @@
  * Files are staged to disk via IPC — only lightweight path references
  * are sent with the message (no base64 over WebSocket).
  */
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+/**
+ * Chat Input Component
+ * Textarea with send button and universal file upload support.
+ * Enter to send, Shift+Enter for new line.
+ * Supports: native file picker, clipboard paste, drag & drop.
+ * Files are staged to disk via IPC — only lightweight path references
+ * are sent with the message (no base64 over WebSocket).
+ */
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import { SendHorizontal, Square, X, Paperclip, FileText, Film, Music, FileArchive, File, Loader2, AtSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -551,7 +559,11 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
 
 // ── Attachment Preview ───────────────────────────────────────────
 
-function AttachmentPreview({
+/**
+ * Optimization: Memoized to prevent re-renders when the parent ChatInput
+ * updates (e.g. while the user is typing) if this attachment hasn't changed.
+ */
+const AttachmentPreview = memo(function AttachmentPreview({
   attachment,
   onRemove,
 }: {
@@ -607,9 +619,12 @@ function AttachmentPreview({
       </button>
     </div>
   );
-}
+});
 
-function AgentPickerItem({
+/**
+ * Optimization: Memoized to prevent re-renders during ChatInput updates.
+ */
+const AgentPickerItem = memo(function AgentPickerItem({
   agent,
   selected,
   onSelect,
@@ -633,4 +648,4 @@ function AgentPickerItem({
       </span>
     </button>
   );
-}
+});
