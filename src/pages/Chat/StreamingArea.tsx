@@ -2,7 +2,7 @@
  * Streaming Area Component
  * Isolates high-frequency AI streaming state to prevent re-rendering the main Chat component.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useChatStore, type RawMessage } from '@/stores/chat';
 import { ChatMessage } from './ChatMessage';
@@ -83,7 +83,11 @@ export function StreamingArea() {
 
 // ── Typing Indicator ────────────────────────────────────────────
 
-function TypingIndicator() {
+/**
+ * Optimization: Memoized to prevent re-renders during high-frequency
+ * streaming updates when no content is yet available.
+ */
+const TypingIndicator = memo(function TypingIndicator() {
   return (
     <div className="flex gap-3">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full mt-1 bg-black/5 dark:bg-white/5 text-foreground">
@@ -98,11 +102,14 @@ function TypingIndicator() {
       </div>
     </div>
   );
-}
+});
 
 // ── Activity Indicator (shown between tool cycles) ─────────────
 
-function ActivityIndicator() {
+/**
+ * Optimization: Memoized to prevent re-renders during tool processing.
+ */
+const ActivityIndicator = memo(function ActivityIndicator() {
   return (
     <div className="flex gap-3">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full mt-1 bg-black/5 dark:bg-white/5 text-foreground">
@@ -116,4 +123,4 @@ function ActivityIndicator() {
       </div>
     </div>
   );
-}
+});
