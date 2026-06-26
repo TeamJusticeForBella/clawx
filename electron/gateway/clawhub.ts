@@ -5,7 +5,8 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { app, shell } from 'electron';
+import { app } from 'electron';
+import { safeOpenPath } from '../utils/shell-security';
 import { getOpenClawConfigDir, ensureDir, getClawHubCliBinPath, getClawHubCliEntryPath, quoteForCmd } from '../utils/paths';
 
 export interface ClawHubSearchParams {
@@ -419,7 +420,10 @@ export class ClawHubService {
 
         try {
             // Open file with default application
-            await shell.openPath(targetFile);
+            const openResult = await safeOpenPath(targetFile);
+            if (openResult) {
+                throw new Error(openResult);
+            }
             return true;
         } catch (error) {
             console.error('Failed to open skill readme:', error);
@@ -435,7 +439,7 @@ export class ClawHubService {
         if (!skillDir) {
             throw new Error('Skill directory not found');
         }
-        const openResult = await shell.openPath(skillDir);
+        const openResult = await safeOpenPath(skillDir);
         if (openResult) {
             throw new Error(openResult);
         }
