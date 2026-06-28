@@ -34,15 +34,18 @@ export function ChatToolbar() {
       {/* Refresh */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => refresh()}
-            disabled={loading}
-          >
-            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-          </Button>
+          <span className="shrink-0">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 focus-visible:ring-1"
+              onClick={() => refresh()}
+              disabled={loading}
+              aria-label={t('toolbar.refresh')}
+            >
+              <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
+            </Button>
+          </span>
         </TooltipTrigger>
         <TooltipContent>
           <p>{t('toolbar.refresh')}</p>
@@ -52,17 +55,22 @@ export function ChatToolbar() {
       {/* Thinking Toggle */}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              'h-8 w-8',
-              showThinking && 'bg-primary/10 text-primary',
-            )}
-            onClick={toggleThinking}
-          >
-            <Brain className="h-4 w-4" />
-          </Button>
+          <span className="shrink-0">
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                'h-8 w-8 focus-visible:ring-1',
+                showThinking && 'bg-primary/10 text-primary',
+              )}
+              onClick={toggleThinking}
+              aria-label={
+                showThinking ? t('toolbar.hideThinking') : t('toolbar.showThinking')
+              }
+            >
+              <Brain className="h-4 w-4" />
+            </Button>
+          </span>
         </TooltipTrigger>
         <TooltipContent>
           <p>{showThinking ? t('toolbar.hideThinking') : t('toolbar.showThinking')}</p>

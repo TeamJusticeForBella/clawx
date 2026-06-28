@@ -9,6 +9,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { SendHorizontal, Square, X, Paperclip, FileText, Film, Music, FileArchive, File, Loader2, AtSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
 import { hostApiFetch } from '@/lib/host-api';
 import { invokeIpc } from '@/lib/api-client';
@@ -425,32 +426,51 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
 
           <div className="flex items-end gap-1.5">
             {/* Attach Button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="shrink-0 h-10 w-10 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors"
-              onClick={pickFiles}
-              disabled={disabled || sending}
-              title={t('composer.attachFiles')}
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors focus-visible:ring-1"
+                    onClick={pickFiles}
+                    disabled={disabled || sending}
+                    aria-label={t('composer.attachFiles')}
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {t('composer.attachFiles')}
+              </TooltipContent>
+            </Tooltip>
 
             {showAgentPicker && (
               <div ref={pickerRef} className="relative shrink-0">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    'h-10 w-10 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors',
-                    (pickerOpen || selectedTarget) && 'bg-primary/10 text-primary hover:bg-primary/20'
-                  )}
-                  onClick={() => setPickerOpen((open) => !open)}
-                  disabled={disabled || sending}
-                  title={t('composer.pickAgent')}
-                >
-                  <AtSign className="h-4 w-4" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          'h-10 w-10 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors focus-visible:ring-1',
+                          (pickerOpen || selectedTarget) &&
+                            'bg-primary/10 text-primary hover:bg-primary/20',
+                        )}
+                        onClick={() => setPickerOpen((open) => !open)}
+                        disabled={disabled || sending}
+                        aria-label={t('composer.pickAgent')}
+                      >
+                        <AtSign className="h-4 w-4" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    {t('composer.pickAgent')}
+                  </TooltipContent>
+                </Tooltip>
                 {pickerOpen && (
                   <div className="absolute left-0 bottom-full z-20 mb-2 w-72 overflow-hidden rounded-2xl border border-black/10 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-card">
                     <div className="px-3 py-2 text-[11px] font-medium text-muted-foreground/80">
@@ -497,24 +517,34 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
             </div>
 
             {/* Send Button */}
-            <Button
-              onClick={sending ? handleStop : handleSend}
-              disabled={sending ? !canStop : !canSend}
-              size="icon"
-              className={`shrink-0 h-10 w-10 rounded-full transition-colors ${
-                (sending || canSend)
-                  ? 'bg-black/5 dark:bg-white/10 text-foreground hover:bg-black/10 dark:hover:bg-white/20'
-                  : 'text-muted-foreground/50 hover:bg-transparent bg-transparent'
-              }`}
-              variant="ghost"
-              title={sending ? t('composer.stop') : t('composer.send')}
-            >
-              {sending ? (
-                <Square className="h-4 w-4" fill="currentColor" />
-              ) : (
-                <SendHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
-              )}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="shrink-0">
+                  <Button
+                    onClick={sending ? handleStop : handleSend}
+                    disabled={sending ? !canStop : !canSend}
+                    size="icon"
+                    className={cn(
+                      'h-10 w-10 rounded-full transition-colors focus-visible:ring-1',
+                      sending || canSend
+                        ? 'bg-black/5 dark:bg-white/10 text-foreground hover:bg-black/10 dark:hover:bg-white/20'
+                        : 'text-muted-foreground/50 hover:bg-transparent bg-transparent',
+                    )}
+                    variant="ghost"
+                    aria-label={sending ? t('composer.stop') : t('composer.send')}
+                  >
+                    {sending ? (
+                      <Square className="h-4 w-4" fill="currentColor" />
+                    ) : (
+                      <SendHorizontal className="h-[18px] w-[18px]" strokeWidth={2} />
+                    )}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {sending ? t('composer.stop') : t('composer.send')}
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
         <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground/60 px-4">
@@ -599,12 +629,20 @@ function AttachmentPreview({
       )}
 
       {/* Remove button */}
-      <button
-        onClick={onRemove}
-        className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-      >
-        <X className="h-3 w-3" />
-      </button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            onClick={onRemove}
+            className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={t('composer.removeAttachment')}
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {t('composer.removeAttachment')}
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }

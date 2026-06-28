@@ -28,7 +28,15 @@
         "stop": "停止",
         "gatewayConnected": "接続済み",
         "gatewayStatus": "ゲートウェイ {{state}} | ポート: {{port}} {{pid}}",
-        "retryFailedAttachments": "失敗した添付を再試行"
+        "retryFailedAttachments": "失敗した添付を再試行",
+        "removeAttachment": "添付を削除"
+    },
+    "message": {
+        "thinking": "思考中",
+        "openFile": "ファイルを開く",
+        "showInFolder": "フォルダで表示",
+        "copied": "コピーしました！",
+        "file": "ファイル"
     },
     "historyBuckets": {
         "today": "今日",
