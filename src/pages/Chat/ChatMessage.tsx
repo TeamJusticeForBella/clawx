@@ -5,7 +5,7 @@
  */
 import { useState, useCallback, useEffect, memo } from 'react';
 import { Sparkles, Copy, Check, ChevronDown, ChevronRight, Wrench, FileText, Film, Music, FileArchive, File, X, FolderOpen, ZoomIn, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,45 @@ interface ChatMessageProps {
 }
 
 interface ExtractedImage { url?: string; data?: string; mimeType: string; }
+
+/** Stable constants for ReactMarkdown to prevent re-renders */
+const REMARK_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS: Components = {
+  code({ className, children, ...props }) {
+    const match = /language-(\w+)/.exec(className || '');
+    const isInline = !match && !className;
+    if (isInline) {
+      return (
+        <code
+          className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all"
+          {...props}
+        >
+          {children}
+        </code>
+      );
+    }
+    return (
+      <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
+        <code className={cn('text-sm font-mono', className)} {...props}>
+          {children}
+        </code>
+      </pre>
+    );
+  },
+  a({ href, children }) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary hover:underline break-words break-all"
+      >
+        {children}
+      </a>
+    );
+  },
+};
 
 /** Resolve an ExtractedImage to a displayable src string, or null if not possible. */
 function imageSrc(img: ExtractedImage): string | null {
@@ -248,7 +287,7 @@ function formatDuration(durationMs?: number): string | null {
   return `${(durationMs / 1000).toFixed(1)}s`;
 }
 
-function ToolStatusBar({
+const ToolStatusBar = memo(function ToolStatusBar({
   tools,
 }: {
   tools: Array<{
@@ -277,24 +316,34 @@ function ToolStatusBar({
             )}
           >
             {isRunning && <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />}
-            {!isRunning && !isError && <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />}
+            {!isRunning && !isError && (
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+            )}
             {isError && <AlertCircle className="h-3.5 w-3.5 text-destructive shrink-0" />}
             <Wrench className="h-3 w-3 shrink-0 opacity-60" />
             <span className="font-mono text-[12px] font-medium">{tool.name}</span>
-            {duration && <span className="text-[11px] opacity-60">{tool.summary ? `(${duration})` : duration}</span>}
-            {tool.summary && (
-              <span className="truncate text-[11px] opacity-70">{tool.summary}</span>
+            {duration && (
+              <span className="text-[11px] opacity-60">
+                {tool.summary ? `(${duration})` : duration}
+              </span>
             )}
+            {tool.summary && <span className="truncate text-[11px] opacity-70">{tool.summary}</span>}
           </div>
         );
       })}
     </div>
   );
-}
+});
 
 // ── Assistant hover bar (timestamp + copy, shown on group hover) ─
 
-function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
+const AssistantHoverBar = memo(function AssistantHoverBar({
+  text,
+  timestamp,
+}: {
+  text: string;
+  timestamp?: number;
+}) {
   const [copied, setCopied] = useState(false);
 
   const copyContent = useCallback(() => {
@@ -308,21 +357,16 @@ function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: numb
       <span className="text-xs text-muted-foreground">
         {timestamp ? formatTimestamp(timestamp) : ''}
       </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-6 w-6"
-        onClick={copyContent}
-      >
+      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={copyContent}>
         {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
       </Button>
     </div>
   );
-}
+});
 
 // ── Message Bubble ──────────────────────────────────────────────
 
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   text,
   isUser,
   isStreaming,
@@ -336,45 +380,14 @@ function MessageBubble({
       className={cn(
         'relative rounded-2xl px-4 py-3',
         !isUser && 'w-full',
-        isUser
-          ? 'bg-[#0a84ff] text-white shadow-sm'
-          : 'bg-black/5 dark:bg-white/5 text-foreground',
+        isUser ? 'bg-[#0a84ff] text-white shadow-sm' : 'bg-black/5 dark:bg-white/5 text-foreground',
       )}
     >
       {isUser ? (
         <p className="whitespace-pre-wrap break-words break-all text-sm">{text}</p>
       ) : (
         <div className="prose prose-sm dark:prose-invert max-w-none break-words break-all">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              code({ className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || '');
-                const isInline = !match && !className;
-                if (isInline) {
-                  return (
-                    <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
-                      {children}
-                    </code>
-                  );
-                }
-                return (
-                  <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
-                    <code className={cn('text-sm font-mono', className)} {...props}>
-                      {children}
-                    </code>
-                  </pre>
-                );
-              },
-              a({ href, children }) {
-                return (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
-                    {children}
-                  </a>
-                );
-              },
-            }}
-          >
+          <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
             {text}
           </ReactMarkdown>
           {isStreaming && (
@@ -382,14 +395,13 @@ function MessageBubble({
           )}
         </div>
       )}
-
     </div>
   );
-}
+});
 
 // ── Thinking Block ──────────────────────────────────────────────
 
-function ThinkingBlock({ content }: { content: string }) {
+const ThinkingBlock = memo(function ThinkingBlock({ content }: { content: string }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -398,19 +410,23 @@ function ThinkingBlock({ content }: { content: string }) {
         className="flex items-center gap-2 w-full px-3 py-2 text-muted-foreground hover:text-foreground transition-colors"
         onClick={() => setExpanded(!expanded)}
       >
-        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        {expanded ? (
+          <ChevronDown className="h-3.5 w-3.5" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5" />
+        )}
         <span className="font-medium">Thinking</span>
       </button>
       {expanded && (
         <div className="px-3 pb-3 text-muted-foreground">
           <div className="prose prose-sm dark:prose-invert max-w-none opacity-75">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{content}</ReactMarkdown>
           </div>
         </div>
       )}
     </div>
   );
-}
+});
 
 // ── File Card (for user-uploaded non-image files) ───────────────
 
@@ -430,7 +446,7 @@ function FileIcon({ mimeType, className }: { mimeType: string; className?: strin
   return <File className={className} />;
 }
 
-function FileCard({ file }: { file: AttachedFileMeta }) {
+const FileCard = memo(function FileCard({ file }: { file: AttachedFileMeta }) {
   const handleOpen = useCallback(() => {
     if (file.filePath) {
       invokeIpc('shell:openPath', file.filePath);
@@ -438,13 +454,13 @@ function FileCard({ file }: { file: AttachedFileMeta }) {
   }, [file.filePath]);
 
   return (
-    <div 
+    <div
       className={cn(
-        "flex items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2.5 bg-black/5 dark:bg-white/5 max-w-[220px]",
-        file.filePath && "cursor-pointer hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+        'flex items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2.5 bg-black/5 dark:bg-white/5 max-w-[220px]',
+        file.filePath && 'cursor-pointer hover:bg-black/10 dark:hover:bg-white/10 transition-colors',
       )}
       onClick={handleOpen}
-      title={file.filePath ? "Open file" : undefined}
+      title={file.filePath ? 'Open file' : undefined}
     >
       <FileIcon mimeType={file.mimeType} className="h-5 w-5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 overflow-hidden">
@@ -455,11 +471,11 @@ function FileCard({ file }: { file: AttachedFileMeta }) {
       </div>
     </div>
   );
-}
+});
 
 // ── Image Thumbnail (user bubble — square crop with zoom hint) ──
 
-function ImageThumbnail({
+const ImageThumbnail = memo(function ImageThumbnail({
   src,
   fileName,
   filePath,
@@ -474,7 +490,9 @@ function ImageThumbnail({
   mimeType?: string;
   onPreview: () => void;
 }) {
-  void filePath; void base64; void mimeType;
+  void filePath;
+  void base64;
+  void mimeType;
   return (
     <div
       className="relative w-36 h-36 rounded-xl border overflow-hidden border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 group/img cursor-zoom-in"
@@ -486,11 +504,11 @@ function ImageThumbnail({
       </div>
     </div>
   );
-}
+});
 
 // ── Image Preview Card (assistant bubble — natural size with overlay actions) ──
 
-function ImagePreviewCard({
+const ImagePreviewCard = memo(function ImagePreviewCard({
   src,
   fileName,
   filePath,
@@ -505,7 +523,9 @@ function ImagePreviewCard({
   mimeType?: string;
   onPreview: () => void;
 }) {
-  void filePath; void base64; void mimeType;
+  void filePath;
+  void base64;
+  void mimeType;
   return (
     <div
       className="relative max-w-xs rounded-xl border overflow-hidden border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 group/img cursor-zoom-in"
@@ -517,7 +537,7 @@ function ImagePreviewCard({
       </div>
     </div>
   );
-}
+});
 
 // ── Image Lightbox ───────────────────────────────────────────────
 
@@ -599,7 +619,7 @@ function ImageLightbox({
 
 // ── Tool Card ───────────────────────────────────────────────────
 
-function ToolCard({ name, input }: { name: string; input: unknown }) {
+const ToolCard = memo(function ToolCard({ name, input }: { name: string; input: unknown }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -611,13 +631,17 @@ function ToolCard({ name, input }: { name: string; input: unknown }) {
         <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
         <Wrench className="h-3 w-3 shrink-0 opacity-60" />
         <span className="font-mono text-xs">{name}</span>
-        {expanded ? <ChevronDown className="h-3 w-3 ml-auto" /> : <ChevronRight className="h-3 w-3 ml-auto" />}
+        {expanded ? (
+          <ChevronDown className="h-3 w-3 ml-auto" />
+        ) : (
+          <ChevronRight className="h-3 w-3 ml-auto" />
+        )}
       </button>
       {expanded && input != null && (
         <pre className="px-3 pb-2 text-xs text-muted-foreground overflow-x-auto">
-          {typeof input === 'string' ? input : JSON.stringify(input, null, 2) as string}
+          {typeof input === 'string' ? input : (JSON.stringify(input, null, 2) as string)}
         </pre>
       )}
     </div>
   );
-}
+});
