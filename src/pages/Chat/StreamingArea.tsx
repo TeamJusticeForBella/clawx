@@ -2,7 +2,7 @@
  * Streaming Area Component
  * Isolates high-frequency AI streaming state to prevent re-rendering the main Chat component.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, memo } from 'react';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useChatStore, type RawMessage } from '@/stores/chat';
 import { ChatMessage } from './ChatMessage';
@@ -83,7 +83,7 @@ export function StreamingArea() {
 
 // ── Typing Indicator ────────────────────────────────────────────
 
-function TypingIndicator() {
+const TypingIndicator = memo(function TypingIndicator() {
   return (
     <div className="flex gap-3">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full mt-1 bg-black/5 dark:bg-white/5 text-foreground">
@@ -91,18 +91,27 @@ function TypingIndicator() {
       </div>
       <div className="bg-black/5 dark:bg-white/5 text-foreground rounded-2xl px-4 py-3">
         <div className="flex gap-1">
-          <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-          <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-          <span className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          <span
+            className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce"
+            style={{ animationDelay: '0ms' }}
+          />
+          <span
+            className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce"
+            style={{ animationDelay: '150ms' }}
+          />
+          <span
+            className="w-2 h-2 bg-muted-foreground/50 rounded-full animate-bounce"
+            style={{ animationDelay: '300ms' }}
+          />
         </div>
       </div>
     </div>
   );
-}
+});
 
 // ── Activity Indicator (shown between tool cycles) ─────────────
 
-function ActivityIndicator() {
+const ActivityIndicator = memo(function ActivityIndicator() {
   return (
     <div className="flex gap-3">
       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full mt-1 bg-black/5 dark:bg-white/5 text-foreground">
@@ -116,4 +125,4 @@ function ActivityIndicator() {
       </div>
     </div>
   );
-}
+});
