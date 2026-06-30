@@ -1,0 +1,3 @@
+## 2026-06-30 - Enhanced Sidebar Accessibility and Tooltips
+**Learning:** Icon-only buttons in the sidebar (toggle and delete) lacked visual tooltips and descriptive ARIA labels, making them less accessible for keyboard and screen reader users. Additionally, hover-only buttons (like session delete) are inaccessible to keyboard users unless they have a focus-visible state that forces visibility.
+**Action:** Always wrap icon-only buttons in `Tooltip` components with localized `aria-label` attributes. Use `focus-visible:opacity-100` for buttons that are normally hidden (e.g., `opacity-0`) to ensure they appear when focused via keyboard navigation.
