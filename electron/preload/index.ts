@@ -23,6 +23,7 @@ const electronAPI = {
         'gateway:rpc',
         'gateway:httpProxy',
         'hostapi:fetch',
+        'hostapi:getToken',
         'gateway:health',
         'gateway:getControlUiUrl',
         // OpenClaw

@@ -137,6 +137,22 @@ function allowLocalhostFallback(): boolean {
   }
 }
 
+let cachedToken: string | null = null;
+
+async function getHostApiToken(): Promise<string> {
+  if (cachedToken) return cachedToken;
+  cachedToken = await invokeIpc<string>('hostapi:getToken');
+  return cachedToken;
+}
+
+/**
+ * Initialize the Host API client by warming up the authentication token.
+ * Should be called during app initialization.
+ */
+export async function initHostApi(): Promise<void> {
+  await getHostApiToken();
+}
+
 export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const startedAt = Date.now();
   const method = init?.method || 'GET';
@@ -182,10 +198,12 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
   }
 
   // Browser-only fallback (non-Electron environments).
+  const token = await getHostApiToken();
   const response = await fetch(`${HOST_API_BASE}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
       ...(init?.headers || {}),
     },
   });
@@ -204,7 +222,16 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
 }
 
 export function createHostEventSource(path = '/api/events'): EventSource {
-  return new EventSource(`${HOST_API_BASE}${path}`);
+  const url = new URL(path, HOST_API_BASE);
+  // Fetch token asynchronously is tricky for EventSource which doesn't support headers natively.
+  // We'll use the cached token if available, or just append it via query param if the caller
+  // ensures it's already warmed up. In practice, hostApiFetch is called early.
+  if (cachedToken) {
+    url.searchParams.set('token', cachedToken);
+  } else {
+    console.warn('[host-api] createHostEventSource called before token warmup');
+  }
+  return new EventSource(url.toString());
 }
 
 export function getHostApiBase(): string {

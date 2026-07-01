@@ -42,6 +42,27 @@ export function startHostApiServer(ctx: HostApiContext, port = PORTS.CLAWX_HOST_
   const server = createServer(async (req, res) => {
     try {
       const requestUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+
+      // Allow OPTIONS requests for CORS preflight
+      if (req.method === 'OPTIONS') {
+        // We handle OPTIONS at the top level to skip auth
+        // setCorsHeaders is called inside sendNoContent
+        const { sendNoContent } = await import('./route-utils');
+        sendNoContent(res);
+        return;
+      }
+
+      // Authentication check
+      const authHeader = req.headers.authorization;
+      const tokenFromQuery = requestUrl.searchParams.get('token');
+      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : tokenFromQuery;
+
+      if (token !== ctx.apiToken) {
+        logger.warn(`Host API unauthorized request: ${req.method} ${requestUrl.pathname}`);
+        sendJson(res, 401, { success: false, error: 'Unauthorized' });
+        return;
+      }
+
       for (const handler of routeHandlers) {
         if (await handler(req, res, requestUrl, ctx)) {
           return;

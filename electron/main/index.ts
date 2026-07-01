@@ -4,6 +4,7 @@
  */
 import { app, BrowserWindow, nativeImage, session } from 'electron';
 import { safeOpenExternal } from '../utils/shell-security';
+import crypto from 'node:crypto';
 import type { Server } from 'node:http';
 import { join } from 'path';
 import { GatewayManager } from '../gateway/manager';
@@ -80,6 +81,7 @@ let gatewayManager!: GatewayManager;
 let clawHubService!: ClawHubService;
 let hostEventBus!: HostEventBus;
 let hostApiServer: Server | null = null;
+const hostApiToken = crypto.randomBytes(32).toString('hex');
 const mainWindowFocusState = createMainWindowFocusState();
 
 /**
@@ -263,13 +265,14 @@ async function initialize(): Promise<void> {
   );
 
   // Register IPC handlers
-  registerIpcHandlers(gatewayManager, clawHubService, window);
+  registerIpcHandlers(gatewayManager, clawHubService, window, hostApiToken);
 
   hostApiServer = startHostApiServer({
     gatewayManager,
     clawHubService,
     eventBus: hostEventBus,
     mainWindow: window,
+    apiToken: hostApiToken,
   });
 
   // Register update handlers
