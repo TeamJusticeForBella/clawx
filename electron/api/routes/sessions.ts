@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { join } from 'node:path';
 import { getOpenClawConfigDir } from '../../utils/paths';
+import { isSafePath } from '../../utils/shell-security';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
 
@@ -71,6 +72,9 @@ export async function handleSessionRoutes(
       }
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       try {
+        if (!isSafePath(resolvedSrcPath)) {
+          throw new Error('Access denied: session path outside allowed directories');
+        }
         await fsP.access(resolvedSrcPath);
         await fsP.rename(resolvedSrcPath, dstPath);
       } catch {

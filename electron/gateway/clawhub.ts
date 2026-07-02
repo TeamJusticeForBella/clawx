@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { app, shell } from 'electron';
 import { getOpenClawConfigDir, ensureDir, getClawHubCliBinPath, getClawHubCliEntryPath, quoteForCmd } from '../utils/paths';
+import { isSafePath } from '../utils/shell-security';
 
 export interface ClawHubSearchParams {
     query: string;
@@ -379,7 +380,7 @@ export class ClawHubService {
             .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
             .map(v => v.trim());
         const uniqueCandidates = [...new Set(candidates)];
-        if (preferredBaseDir && preferredBaseDir.trim() && fs.existsSync(preferredBaseDir.trim())) {
+        if (preferredBaseDir && preferredBaseDir.trim() && isSafePath(preferredBaseDir.trim()) && fs.existsSync(preferredBaseDir.trim())) {
             return preferredBaseDir.trim();
         }
         const directSkillDir = uniqueCandidates
