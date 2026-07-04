@@ -6,7 +6,7 @@
  * Files are staged to disk via IPC — only lightweight path references
  * are sent with the message (no base64 over WebSocket).
  */
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from 'react';
 import { SendHorizontal, Square, X, Paperclip, FileText, Film, Music, FileArchive, File, Loader2, AtSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -551,7 +551,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
 
 // ── Attachment Preview ───────────────────────────────────────────
 
-function AttachmentPreview({
+const AttachmentPreview = memo(function AttachmentPreview({
   attachment,
   onRemove,
 }: {
@@ -607,9 +607,9 @@ function AttachmentPreview({
       </button>
     </div>
   );
-}
+});
 
-function AgentPickerItem({
+const AgentPickerItem = memo(function AgentPickerItem({
   agent,
   selected,
   onSelect,
@@ -633,4 +633,4 @@ function AgentPickerItem({
       </span>
     </button>
   );
-}
+});
