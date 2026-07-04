@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { dialog, nativeImage } from 'electron';
+import { isSafePath } from '../../utils/shell-security';
 import crypto from 'node:crypto';
 import { extname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -88,6 +89,12 @@ export async function handleFileRoutes(
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
       for (const filePath of body.filePaths) {
+        // Security: Validate path before file operations
+        if (!isSafePath(filePath)) {
+          console.warn(`[Host API] Blocked attempt to stage unsafe path: ${filePath}`);
+          continue;
+        }
+
         const id = crypto.randomUUID();
         const ext = extname(filePath);
         const stagedPath = join(OUTBOUND_DIR, `${id}${ext}`);
@@ -142,6 +149,13 @@ export async function handleFileRoutes(
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
         try {
+          // Security: Validate path before file operations
+          if (!isSafePath(filePath)) {
+            console.warn(`[Host API] Blocked attempt to read thumbnails for unsafe path: ${filePath}`);
+            results[filePath] = { preview: null, fileSize: 0 };
+            continue;
+          }
+
           const s = await fsP.stat(filePath);
           const preview = mimeType.startsWith('image/')
             ? await generateImagePreview(filePath, mimeType)
@@ -182,6 +196,12 @@ export async function handleFileRoutes(
       }
       const fsP = await import('node:fs/promises');
       if (body.filePath) {
+        // Security: Validate source path before copying
+        if (!isSafePath(body.filePath)) {
+          console.warn(`[Host API] Blocked attempt to save image from unsafe source path: ${body.filePath}`);
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
         await fsP.copyFile(body.filePath, result.filePath);
       } else if (body.base64) {
         await fsP.writeFile(result.filePath, Buffer.from(body.base64, 'base64'));
