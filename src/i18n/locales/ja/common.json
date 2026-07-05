@@ -11,10 +11,13 @@
         "devConsole": "開発者コンソール",
         "models": "モデル",
         "deleteSessionConfirm": "セッション \"{{label}}\" を削除してもよろしいですか？",
-        "openClawPage": "OpenClaw ページ"
+        "openClawPage": "OpenClaw ページ",
+        "expandSidebar": "サイドバーを展開",
+        "collapseSidebar": "サイドバーを折りたたむ"
     },
     "actions": {
         "save": "保存",
+        "remove": "削除",
         "cancel": "キャンセル",
         "delete": "削除",
         "edit": "編集",
