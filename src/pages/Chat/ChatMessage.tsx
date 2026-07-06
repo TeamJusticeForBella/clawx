@@ -9,8 +9,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { invokeIpc } from '@/lib/api-client';
+import { useTranslation } from 'react-i18next';
 import type { RawMessage, AttachedFileMeta } from '@/stores/chat';
 import { extractText, extractThinking, extractImages, extractToolUse, formatTimestamp } from './message-utils';
 
@@ -295,6 +297,7 @@ function ToolStatusBar({
 // ── Assistant hover bar (timestamp + copy, shown on group hover) ─
 
 function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
+  const { t } = useTranslation('chat');
   const [copied, setCopied] = useState(false);
 
   const copyContent = useCallback(() => {
@@ -308,14 +311,22 @@ function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: numb
       <span className="text-xs text-muted-foreground">
         {timestamp ? formatTimestamp(timestamp) : ''}
       </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-6 w-6"
-        onClick={copyContent}
-      >
-        {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            onClick={copyContent}
+            aria-label={t('common:actions.copy')}
+          >
+            {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{t('common:actions.copy')}</p>
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }
@@ -536,6 +547,7 @@ function ImageLightbox({
   mimeType?: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation('chat');
   void src; void base64; void mimeType; void fileName;
 
   useEffect(() => {
@@ -571,25 +583,39 @@ function ImageLightbox({
         {/* Action buttons below image */}
         <div className="flex items-center gap-2">
           {filePath && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
-              onClick={handleShowInFolder}
-              title="在文件夹中显示"
-            >
-              <FolderOpen className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
+                  onClick={handleShowInFolder}
+                  aria-label={t('lightbox.showInFolder')}
+                >
+                  <FolderOpen className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{t('lightbox.showInFolder')}</p>
+              </TooltipContent>
+            </Tooltip>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
-            onClick={onClose}
-            title="关闭"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
+                onClick={onClose}
+                aria-label={t('lightbox.close')}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>{t('lightbox.close')}</p>
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </div>,

@@ -432,6 +432,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
               onClick={pickFiles}
               disabled={disabled || sending}
               title={t('composer.attachFiles')}
+              aria-label={t('composer.attachFiles')}
             >
               <Paperclip className="h-4 w-4" />
             </Button>
@@ -448,6 +449,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
                   onClick={() => setPickerOpen((open) => !open)}
                   disabled={disabled || sending}
                   title={t('composer.pickAgent')}
+                  aria-label={t('composer.pickAgent')}
                 >
                   <AtSign className="h-4 w-4" />
                 </Button>
@@ -508,6 +510,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
               }`}
               variant="ghost"
               title={sending ? t('composer.stop') : t('composer.send')}
+              aria-label={sending ? t('composer.stop') : t('composer.send')}
             >
               {sending ? (
                 <Square className="h-4 w-4" fill="currentColor" />
