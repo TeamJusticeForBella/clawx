@@ -5,8 +5,9 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { app, shell } from 'electron';
+import { app } from 'electron';
 import { getOpenClawConfigDir, ensureDir, getClawHubCliBinPath, getClawHubCliEntryPath, quoteForCmd } from '../utils/paths';
+import { isSafePath, safeOpenPath } from '../utils/shell-security';
 
 export interface ClawHubSearchParams {
     query: string;
@@ -380,7 +381,11 @@ export class ClawHubService {
             .map(v => v.trim());
         const uniqueCandidates = [...new Set(candidates)];
         if (preferredBaseDir && preferredBaseDir.trim() && fs.existsSync(preferredBaseDir.trim())) {
-            return preferredBaseDir.trim();
+            const dir = preferredBaseDir.trim();
+            // Security: Only allow preferredBaseDir if it resides in an allowed application directory
+            if (isSafePath(dir)) {
+                return dir;
+            }
         }
         const directSkillDir = uniqueCandidates
             .map((id) => path.join(this.workDir, 'skills', id))
@@ -418,8 +423,8 @@ export class ClawHubService {
         }
 
         try {
-            // Open file with default application
-            await shell.openPath(targetFile);
+            // Open file with default application (using safe wrapper to enforce path security)
+            await safeOpenPath(targetFile);
             return true;
         } catch (error) {
             console.error('Failed to open skill readme:', error);
@@ -435,7 +440,7 @@ export class ClawHubService {
         if (!skillDir) {
             throw new Error('Skill directory not found');
         }
-        const openResult = await shell.openPath(skillDir);
+        const openResult = await safeOpenPath(skillDir);
         if (openResult) {
             throw new Error(openResult);
         }
