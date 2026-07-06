@@ -37,5 +37,9 @@
         "withinTwoWeeks": "2週間以内",
         "withinMonth": "1か月以内",
         "older": "1か月より前"
+    },
+    "message": {
+        "thinking": "思考プロセス",
+        "openInFolder": "フォルダで表示"
     }
 }

@@ -37,5 +37,9 @@
         "withinTwoWeeks": "两周内",
         "withinMonth": "一个月内",
         "older": "一个月之前"
+    },
+    "message": {
+        "thinking": "思考中",
+        "openInFolder": "在文件夹中显示"
     }
 }
