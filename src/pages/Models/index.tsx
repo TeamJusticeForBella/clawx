@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeft,
@@ -22,6 +22,8 @@ import {
 const DEFAULT_USAGE_FETCH_MAX_ATTEMPTS = 6;
 const WINDOWS_USAGE_FETCH_MAX_ATTEMPTS = 10;
 const USAGE_FETCH_RETRY_DELAY_MS = 1500;
+const USAGE_PAGE_SIZE = 5;
+const EMPTY_ARRAY = [] as UsageHistoryEntry[];
 
 export function Models() {
   const { t } = useTranslation(['dashboard', 'settings']);
@@ -138,13 +140,14 @@ export function Models() {
     };
   }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
-  const visibleUsageHistory = isGatewayRunning ? usageHistory : [];
-  const filteredUsageHistory = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
-  const usageGroups = groupUsageHistory(filteredUsageHistory, usageGroupBy);
-  const usagePageSize = 5;
-  const usageTotalPages = Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize));
+  const visibleUsageHistory = useMemo(() => (isGatewayRunning ? usageHistory : EMPTY_ARRAY), [isGatewayRunning, usageHistory]);
+  const filteredUsageHistory = useMemo(() => filterUsageHistoryByWindow(visibleUsageHistory, usageWindow), [visibleUsageHistory, usageWindow]);
+  const usageGroups = useMemo(() => groupUsageHistory(filteredUsageHistory, usageGroupBy), [filteredUsageHistory, usageGroupBy]);
+  const usageTotalPages = useMemo(() => Math.max(1, Math.ceil(filteredUsageHistory.length / USAGE_PAGE_SIZE)), [filteredUsageHistory.length]);
   const safeUsagePage = Math.min(usagePage, usageTotalPages);
-  const pagedUsageHistory = filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
+  const pagedUsageHistory = useMemo(() => {
+    return filteredUsageHistory.slice((safeUsagePage - 1) * USAGE_PAGE_SIZE, safeUsagePage * USAGE_PAGE_SIZE);
+  }, [filteredUsageHistory, safeUsagePage]);
   const usageLoading = isGatewayRunning && visibleUsageHistory.length === 0;
 
   return (
@@ -376,7 +379,7 @@ function formatUsageTimestamp(timestamp: string): string {
   }).format(date);
 }
 
-function UsageBarChart({
+const UsageBarChart = memo(function UsageBarChart({
   groups,
   emptyLabel,
   totalLabel,
@@ -464,11 +467,11 @@ function UsageBarChart({
       ))}
     </div>
   );
-}
+});
 
 export default Models;
 
-function UsageContentPopup({
+const UsageContentPopup = memo(function UsageContentPopup({
   entry,
   onClose,
   title,
@@ -514,4 +517,4 @@ function UsageContentPopup({
       </div>
     </div>
   );
-}
+});
