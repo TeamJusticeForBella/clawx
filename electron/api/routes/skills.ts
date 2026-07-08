@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { getAllSkillConfigs, updateSkillConfig } from '../../utils/skill-config';
+import { isSafePath } from '../../utils/shell-security';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
 
@@ -78,6 +79,13 @@ export async function handleSkillRoutes(
   if (url.pathname === '/api/clawhub/open-readme' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ slug?: string; skillKey?: string; baseDir?: string }>(req);
+
+      // Security: Validate baseDir if provided
+      if (body.baseDir && !isSafePath(body.baseDir)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       await ctx.clawHubService.openSkillReadme(body.skillKey || body.slug || '', body.slug, body.baseDir);
       sendJson(res, 200, { success: true });
     } catch (error) {
@@ -89,6 +97,13 @@ export async function handleSkillRoutes(
   if (url.pathname === '/api/clawhub/open-path' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ slug?: string; skillKey?: string; baseDir?: string }>(req);
+
+      // Security: Validate baseDir if provided
+      if (body.baseDir && !isSafePath(body.baseDir)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       await ctx.clawHubService.openSkillPath(body.skillKey || body.slug || '', body.slug, body.baseDir);
       sendJson(res, 200, { success: true });
     } catch (error) {
