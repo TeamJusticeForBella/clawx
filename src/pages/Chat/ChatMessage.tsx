@@ -8,7 +8,9 @@ import { Sparkles, Copy, Check, ChevronDown, ChevronRight, Wrench, FileText, Fil
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { invokeIpc } from '@/lib/api-client';
 import type { RawMessage, AttachedFileMeta } from '@/stores/chat';
@@ -295,6 +297,7 @@ function ToolStatusBar({
 // ── Assistant hover bar (timestamp + copy, shown on group hover) ─
 
 function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: number }) {
+  const { t } = useTranslation('chat');
   const [copied, setCopied] = useState(false);
 
   const copyContent = useCallback(() => {
@@ -304,18 +307,30 @@ function AssistantHoverBar({ text, timestamp }: { text: string; timestamp?: numb
   }, [text]);
 
   return (
-    <div className="flex items-center justify-between w-full opacity-0 group-hover:opacity-100 transition-opacity duration-200 select-none px-1">
+    <div className="flex items-center justify-between w-full opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 select-none px-1">
       <span className="text-xs text-muted-foreground">
         {timestamp ? formatTimestamp(timestamp) : ''}
       </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-6 w-6"
-        onClick={copyContent}
-      >
-        {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 focus-visible:ring-1"
+            onClick={copyContent}
+            aria-label={copied ? t('message.copied') : t('actions.copy', { ns: 'common' })}
+          >
+            {copied ? (
+              <Check className="h-3 w-3 text-green-500" />
+            ) : (
+              <Copy className="h-3 w-3" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          {copied ? t('message.copied') : t('actions.copy', { ns: 'common' })}
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }
@@ -390,16 +405,21 @@ function MessageBubble({
 // ── Thinking Block ──────────────────────────────────────────────
 
 function ThinkingBlock({ content }: { content: string }) {
+  const { t } = useTranslation('chat');
   const [expanded, setExpanded] = useState(false);
 
   return (
     <div className="w-full rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 text-[14px]">
       <button
-        className="flex items-center gap-2 w-full px-3 py-2 text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-2 w-full px-3 py-2 text-muted-foreground hover:text-foreground transition-colors focus-visible:ring-1 focus-visible:ring-primary rounded-xl outline-none"
         onClick={() => setExpanded(!expanded)}
       >
-        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        <span className="font-medium">Thinking</span>
+        {expanded ? (
+          <ChevronDown className="h-3.5 w-3.5" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5" />
+        )}
+        <span className="font-medium">{t('message.thinking')}</span>
       </button>
       {expanded && (
         <div className="px-3 pb-3 text-muted-foreground">
@@ -431,30 +451,54 @@ function FileIcon({ mimeType, className }: { mimeType: string; className?: strin
 }
 
 function FileCard({ file }: { file: AttachedFileMeta }) {
+  const { t } = useTranslation('chat');
   const handleOpen = useCallback(() => {
     if (file.filePath) {
       invokeIpc('shell:openPath', file.filePath);
     }
   }, [file.filePath]);
 
-  return (
-    <div 
+  const content = (
+    <div
       className={cn(
-        "flex items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2.5 bg-black/5 dark:bg-white/5 max-w-[220px]",
-        file.filePath && "cursor-pointer hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+        'flex items-center gap-3 rounded-xl border border-black/10 dark:border-white/10 px-3 py-2.5 bg-black/5 dark:bg-white/5 max-w-[220px]',
+        file.filePath &&
+          'cursor-pointer hover:bg-black/10 dark:hover:bg-white/10 transition-colors focus-visible:ring-1 focus-visible:ring-primary outline-none',
       )}
       onClick={handleOpen}
-      title={file.filePath ? "Open file" : undefined}
+      role={file.filePath ? 'button' : undefined}
+      tabIndex={file.filePath ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (file.filePath && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          handleOpen();
+        }
+      }}
+      aria-label={file.filePath ? `${t('message.openFile')}: ${file.fileName}` : file.fileName}
     >
-      <FileIcon mimeType={file.mimeType} className="h-5 w-5 shrink-0 text-muted-foreground" />
+      <FileIcon
+        mimeType={file.mimeType}
+        className="h-5 w-5 shrink-0 text-muted-foreground"
+      />
       <div className="min-w-0 overflow-hidden">
         <p className="text-xs font-medium truncate">{file.fileName}</p>
         <p className="text-[10px] text-muted-foreground">
-          {file.fileSize > 0 ? formatFileSize(file.fileSize) : 'File'}
+          {file.fileSize > 0 ? formatFileSize(file.fileSize) : t('message.file')}
         </p>
       </div>
     </div>
   );
+
+  if (file.filePath) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{content}</TooltipTrigger>
+        <TooltipContent side="bottom">{t('message.openFile')}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return content;
 }
 
 // ── Image Thumbnail (user bubble — square crop with zoom hint) ──
@@ -546,6 +590,7 @@ function ImageLightbox({
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
+  const { t } = useTranslation('chat');
   const handleShowInFolder = useCallback(() => {
     if (filePath) {
       invokeIpc('shell:showItemInFolder', filePath);
@@ -571,25 +616,39 @@ function ImageLightbox({
         {/* Action buttons below image */}
         <div className="flex items-center gap-2">
           {filePath && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
-              onClick={handleShowInFolder}
-              title="在文件夹中显示"
-            >
-              <FolderOpen className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white focus-visible:ring-1"
+                  onClick={handleShowInFolder}
+                  aria-label={t('message.showInFolder')}
+                >
+                  <FolderOpen className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {t('message.showInFolder')}
+              </TooltipContent>
+            </Tooltip>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white"
-            onClick={onClose}
-            title="关闭"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 bg-white/10 hover:bg-white/20 text-white focus-visible:ring-1"
+                onClick={onClose}
+                aria-label={t('actions.close', { ns: 'common' })}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {t('actions.close', { ns: 'common' })}
+            </TooltipContent>
+          </Tooltip>
         </div>
       </div>
     </div>,
