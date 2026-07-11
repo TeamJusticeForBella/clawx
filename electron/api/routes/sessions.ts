@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { getOpenClawConfigDir } from '../../utils/paths';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleSessionRoutes(
   req: IncomingMessage,
@@ -25,6 +26,10 @@ export async function handleSessionRoutes(
       }
       const agentId = parts[1];
       const sessionsDir = join(getOpenClawConfigDir(), 'agents', agentId, 'sessions');
+      if (!isSafePath(sessionsDir)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
       const sessionsJsonPath = join(sessionsDir, 'sessions.json');
       const fsP = await import('node:fs/promises');
       const raw = await fsP.readFile(sessionsJsonPath, 'utf8');
@@ -69,6 +74,12 @@ export async function handleSessionRoutes(
         if (!uuidFileName!.endsWith('.jsonl')) uuidFileName = `${uuidFileName}.jsonl`;
         resolvedSrcPath = join(sessionsDir, uuidFileName!);
       }
+
+      if (!isSafePath(resolvedSrcPath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       try {
         await fsP.access(resolvedSrcPath);
