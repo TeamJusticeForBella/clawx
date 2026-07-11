@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeft,
@@ -22,6 +22,8 @@ import {
 const DEFAULT_USAGE_FETCH_MAX_ATTEMPTS = 6;
 const WINDOWS_USAGE_FETCH_MAX_ATTEMPTS = 10;
 const USAGE_FETCH_RETRY_DELAY_MS = 1500;
+const USAGE_PAGE_SIZE = 5;
+const EMPTY_ARRAY: UsageHistoryEntry[] = [];
 
 export function Models() {
   const { t } = useTranslation(['dashboard', 'settings']);
@@ -138,14 +140,37 @@ export function Models() {
     };
   }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
-  const visibleUsageHistory = isGatewayRunning ? usageHistory : [];
-  const filteredUsageHistory = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
-  const usageGroups = groupUsageHistory(filteredUsageHistory, usageGroupBy);
-  const usagePageSize = 5;
-  const usageTotalPages = Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize));
+  // Memoize data processing to prevent redundant O(n) operations on every render (e.g. gateway heartbeats)
+  const visibleUsageHistory = useMemo(
+    () => (isGatewayRunning ? usageHistory : EMPTY_ARRAY),
+    [isGatewayRunning, usageHistory],
+  );
+
+  const filteredUsageHistory = useMemo(
+    () => filterUsageHistoryByWindow(visibleUsageHistory, usageWindow),
+    [visibleUsageHistory, usageWindow],
+  );
+
+  const usageGroups = useMemo(
+    () => groupUsageHistory(filteredUsageHistory, usageGroupBy),
+    [filteredUsageHistory, usageGroupBy],
+  );
+
+  const usageTotalPages = useMemo(
+    () => Math.max(1, Math.ceil(filteredUsageHistory.length / USAGE_PAGE_SIZE)),
+    [filteredUsageHistory.length],
+  );
+
   const safeUsagePage = Math.min(usagePage, usageTotalPages);
-  const pagedUsageHistory = filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
+
+  const pagedUsageHistory = useMemo(
+    () => filteredUsageHistory.slice((safeUsagePage - 1) * USAGE_PAGE_SIZE, safeUsagePage * USAGE_PAGE_SIZE),
+    [filteredUsageHistory, safeUsagePage],
+  );
+
   const usageLoading = isGatewayRunning && visibleUsageHistory.length === 0;
+
+  const handleClosePopup = useCallback(() => setSelectedUsageEntry(null), []);
 
   return (
     <div className="flex flex-col -m-6 dark:bg-background h-[calc(100vh-2.5rem)] overflow-hidden">
@@ -351,7 +376,7 @@ export function Models() {
       {devModeUnlocked && selectedUsageEntry && (
         <UsageContentPopup
           entry={selectedUsageEntry}
-          onClose={() => setSelectedUsageEntry(null)}
+          onClose={handleClosePopup}
           title={t('dashboard:recentTokenHistory.contentDialogTitle')}
           closeLabel={t('dashboard:recentTokenHistory.close')}
           unknownModelLabel={t('dashboard:recentTokenHistory.unknownModel')}
@@ -361,22 +386,24 @@ export function Models() {
   );
 }
 
+const tokenCountFormatter = new Intl.NumberFormat();
 function formatTokenCount(value: number): string {
-  return Intl.NumberFormat().format(value);
+  return tokenCountFormatter.format(value);
 }
 
+const usageTimestampFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 function formatUsageTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return usageTimestampFormatter.format(date);
 }
 
-function UsageBarChart({
+const UsageBarChart = memo(function UsageBarChart({
   groups,
   emptyLabel,
   totalLabel,
@@ -397,6 +424,11 @@ function UsageBarChart({
   outputLabel: string;
   cacheLabel: string;
 }) {
+  const maxTokens = useMemo(
+    () => Math.max(...groups.map((group) => group.totalTokens), 1),
+    [groups],
+  );
+
   if (groups.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-black/10 dark:border-white/10 p-8 text-center text-[14px] font-medium text-muted-foreground">
@@ -404,8 +436,6 @@ function UsageBarChart({
       </div>
     );
   }
-
-  const maxTokens = Math.max(...groups.map((group) => group.totalTokens), 1);
 
   return (
     <div className="space-y-4 bg-transparent p-5 rounded-2xl border border-black/10 dark:border-white/10">
@@ -464,11 +494,11 @@ function UsageBarChart({
       ))}
     </div>
   );
-}
+});
 
 export default Models;
 
-function UsageContentPopup({
+const UsageContentPopup = memo(function UsageContentPopup({
   entry,
   onClose,
   title,
@@ -514,4 +544,4 @@ function UsageContentPopup({
       </div>
     </div>
   );
-}
+});
