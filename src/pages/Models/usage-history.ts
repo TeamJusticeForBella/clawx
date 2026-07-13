@@ -25,13 +25,15 @@ export type UsageGroup = {
   sortKey: number | string;
 };
 
+const dayFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+});
+
 export function formatUsageDay(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+  return dayFormatter.format(date);
 }
 
 export function getUsageDaySortKey(timestamp: string): number {
