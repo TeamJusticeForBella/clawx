@@ -65,6 +65,7 @@ import {
 import { validateApiKeyWithProvider } from '../services/providers/provider-validation';
 import { appUpdater } from './updater';
 import { PORTS } from '../utils/config';
+import { getHostApiToken } from '../api/server';
 
 type AppRequest = {
   id?: string;
@@ -99,6 +100,11 @@ export function registerIpcHandlers(
 
   // Host API proxy handlers
   registerHostApiProxyHandlers();
+
+  // Host API security handlers
+  ipcMain.handle('hostapi:getToken', () => {
+    return getHostApiToken();
+  });
 
   // Gateway handlers
   registerGatewayHandlers(gatewayManager, mainWindow);
@@ -184,6 +190,10 @@ function registerHostApiProxyHandlers(): void {
           }
         }
       }
+
+      // Add the Host API token to the internal proxy request
+      const token = getHostApiToken();
+      headers.Authorization = `Bearer ${token}`;
 
       const response = await proxyAwareFetch(`http://127.0.0.1:${PORTS.CLAWX_HOST_API}${path}`, {
         method,
