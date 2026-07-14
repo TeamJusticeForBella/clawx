@@ -3,6 +3,7 @@ import { dialog, nativeImage } from 'electron';
 import crypto from 'node:crypto';
 import { extname, join } from 'node:path';
 import { homedir } from 'node:os';
+import { isSafePath } from '../../utils/shell-security';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
 
@@ -84,6 +85,19 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/stage-paths' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ filePaths: string[] }>(req);
+      if (!Array.isArray(body.filePaths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid input: filePaths must be an array' });
+        return true;
+      }
+
+      // Security: Validate all paths before any filesystem operations
+      for (const filePath of body.filePaths) {
+        if (!isSafePath(filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
+      }
+
       const fsP = await import('node:fs/promises');
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
@@ -138,10 +152,20 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/thumbnails' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(req);
+      if (!Array.isArray(body.paths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid input: paths must be an array' });
+        return true;
+      }
+
       const fsP = await import('node:fs/promises');
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
         try {
+          // Security: Validate path before stat
+          if (!isSafePath(filePath)) {
+            results[filePath] = { preview: null, fileSize: 0 };
+            continue;
+          }
           const s = await fsP.stat(filePath);
           const preview = mimeType.startsWith('image/')
             ? await generateImagePreview(filePath, mimeType)
@@ -166,6 +190,13 @@ export async function handleFileRoutes(
         filePath?: string;
         defaultFileName: string;
       }>(req);
+
+      // Security: Validate source path if provided
+      if (body.filePath && !isSafePath(body.filePath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       const ext = body.defaultFileName.includes('.')
         ? body.defaultFileName.split('.').pop()!
         : (body.mimeType?.split('/')[1] || 'png');

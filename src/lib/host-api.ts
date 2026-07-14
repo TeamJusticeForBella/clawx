@@ -5,6 +5,24 @@ import { normalizeAppError } from './error-model';
 const HOST_API_PORT = 3210;
 const HOST_API_BASE = `http://127.0.0.1:${HOST_API_PORT}`;
 
+let cachedToken: string | null = null;
+
+/**
+ * Warm up the Host API token.
+ * This is called during app initialization to ensure the token is available
+ * for subsequent fetch requests.
+ */
+async function getAuthToken(): Promise<string> {
+  if (cachedToken) return cachedToken;
+  try {
+    cachedToken = await invokeIpc<string>('hostapi:getToken');
+    return cachedToken;
+  } catch (error) {
+    console.error('Failed to get Host API token:', error);
+    return '';
+  }
+}
+
 type HostApiProxyResponse = {
   ok?: boolean;
   data?: {
@@ -137,9 +155,22 @@ function allowLocalhostFallback(): boolean {
   }
 }
 
+/**
+ * Warm up the Host API (e.g. fetch token).
+ */
+export async function initHostApi(): Promise<void> {
+  await getAuthToken();
+}
+
 export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const startedAt = Date.now();
   const method = init?.method || 'GET';
+
+  // Warm up token if needed (non-blocking if already cached)
+  if (!cachedToken) {
+    await getAuthToken();
+  }
+
   // In Electron renderer, always proxy through main process to avoid CORS.
   try {
     const response = await invokeIpc<HostApiProxyResponse>('hostapi:fetch', {
@@ -182,10 +213,12 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
   }
 
   // Browser-only fallback (non-Electron environments).
-  const response = await fetch(`${HOST_API_BASE}${path}`, {
+  // Includes the Bearer token for authentication.
+  const response = await fetch(`${HOST_API_BASE}${path}${path.includes('?') ? '&' : '?'}token=${cachedToken}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      'Authorization': `Bearer ${cachedToken}`,
       ...(init?.headers || {}),
     },
   });
@@ -204,7 +237,12 @@ export async function hostApiFetch<T>(path: string, init?: RequestInit): Promise
 }
 
 export function createHostEventSource(path = '/api/events'): EventSource {
-  return new EventSource(`${HOST_API_BASE}${path}`);
+  // Use query parameter for EventSource since headers aren't easily supported natively
+  const url = new URL(`${HOST_API_BASE}${path}`);
+  if (cachedToken) {
+    url.searchParams.set('token', cachedToken);
+  }
+  return new EventSource(url.toString());
 }
 
 export function getHostApiBase(): string {
