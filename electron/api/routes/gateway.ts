@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { PORTS } from '../../utils/config';
 import { buildOpenClawControlUiUrl } from '../../utils/openclaw-control-ui';
 import { getSetting } from '../../utils/store';
+import { isSafePath } from '../../utils/shell-security';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
 
@@ -92,6 +93,12 @@ export async function handleGatewayRoutes(
       const imageAttachments: Array<{ content: string; mimeType: string; fileName: string }> = [];
       const fileReferences: string[] = [];
       if (body.media && body.media.length > 0) {
+        // Security check: Validate all media file paths
+        if (!Array.isArray(body.media) || body.media.some(m => !isSafePath(m.filePath))) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
+
         const fsP = await import('node:fs/promises');
         for (const m of body.media) {
           fileReferences.push(`[media attached: ${m.filePath} (${m.mimeType}) | ${m.filePath}]`);
