@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeft,
@@ -138,13 +138,32 @@ export function Models() {
     };
   }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
-  const visibleUsageHistory = isGatewayRunning ? usageHistory : [];
-  const filteredUsageHistory = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
-  const usageGroups = groupUsageHistory(filteredUsageHistory, usageGroupBy);
+  const EMPTY_ARRAY: UsageHistoryEntry[] = useMemo(() => [], []);
+  const visibleUsageHistory = isGatewayRunning ? usageHistory : EMPTY_ARRAY;
+
+  const filteredUsageHistory = useMemo(
+    () => filterUsageHistoryByWindow(visibleUsageHistory, usageWindow),
+    [visibleUsageHistory, usageWindow]
+  );
+
+  const usageGroups = useMemo(
+    () => groupUsageHistory(filteredUsageHistory, usageGroupBy),
+    [filteredUsageHistory, usageGroupBy]
+  );
+
   const usagePageSize = 5;
-  const usageTotalPages = Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize));
+  const usageTotalPages = useMemo(
+    () => Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize)),
+    [filteredUsageHistory.length]
+  );
+
   const safeUsagePage = Math.min(usagePage, usageTotalPages);
-  const pagedUsageHistory = filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
+
+  const pagedUsageHistory = useMemo(
+    () => filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize),
+    [filteredUsageHistory, safeUsagePage]
+  );
+
   const usageLoading = isGatewayRunning && visibleUsageHistory.length === 0;
 
   return (
@@ -361,22 +380,26 @@ export function Models() {
   );
 }
 
+const TOKEN_COUNT_FORMATTER = new Intl.NumberFormat();
+
 function formatTokenCount(value: number): string {
-  return Intl.NumberFormat().format(value);
+  return TOKEN_COUNT_FORMATTER.format(value);
 }
+
+const USAGE_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 function formatUsageTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return USAGE_TIMESTAMP_FORMATTER.format(date);
 }
 
-function UsageBarChart({
+const UsageBarChart = memo(function UsageBarChart({
   groups,
   emptyLabel,
   totalLabel,
@@ -464,11 +487,11 @@ function UsageBarChart({
       ))}
     </div>
   );
-}
+});
 
 export default Models;
 
-function UsageContentPopup({
+const UsageContentPopup = memo(function UsageContentPopup({
   entry,
   onClose,
   title,
@@ -514,4 +537,4 @@ function UsageContentPopup({
       </div>
     </div>
   );
-}
+});
