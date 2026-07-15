@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSkillsStore } from '@/stores/skills';
 import { useGatewayStore } from '@/stores/gateway';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -233,26 +234,40 @@ function SkillDetailDialog({ skill, isOpen, onClose, onToggle, onUninstall, onOp
                   readOnly
                   className="h-[38px] font-mono text-[12px] bg-[#eeece3] dark:bg-muted border-black/10 dark:border-white/10 rounded-xl text-foreground/70"
                 />
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-[38px] w-[38px] border-black/10 dark:border-white/10"
-                  disabled={!skill.baseDir}
-                  onClick={handleCopyPath}
-                  title={t('detail.copyPath')}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-[38px] w-[38px] border-black/10 dark:border-white/10"
-                  disabled={!skill.baseDir}
-                  onClick={() => onOpenFolder?.(skill)}
-                  title={t('detail.openActualFolder')}
-                >
-                  <FolderOpen className="h-3.5 w-3.5" />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="shrink-0">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-[38px] w-[38px] border-black/10 dark:border-white/10"
+                        disabled={!skill.baseDir}
+                        onClick={handleCopyPath}
+                        aria-label={t('detail.copyPath')}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{t('detail.copyPath')}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="shrink-0">
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="h-[38px] w-[38px] border-black/10 dark:border-white/10"
+                        disabled={!skill.baseDir}
+                        onClick={() => onOpenFolder?.(skill)}
+                        aria-label={t('detail.openActualFolder')}
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{t('detail.openActualFolder')}</TooltipContent>
+                </Tooltip>
               </div>
             </div>
 
@@ -322,14 +337,20 @@ function SkillDetailDialog({ skill, isOpen, onClose, onToggle, onUninstall, onOp
                         className="flex-1 h-[40px] font-mono text-[13px] bg-[#eeece3] dark:bg-muted border-black/10 dark:border-white/10 rounded-xl focus-visible:ring-2 focus-visible:ring-blue-500/50 shadow-sm text-foreground"
                         placeholder={t('detail.valuePlaceholder', 'Value')}
                       />
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-10 w-10 text-destructive/70 hover:text-destructive hover:bg-destructive/10 shrink-0 rounded-xl transition-colors"
-                        onClick={() => handleRemoveEnv(index)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-10 w-10 text-destructive/70 hover:text-destructive hover:bg-destructive/10 shrink-0 rounded-xl transition-colors"
+                            onClick={() => handleRemoveEnv(index)}
+                            aria-label={t('common:actions.delete')}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">{t('common:actions.delete')}</TooltipContent>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>
@@ -660,13 +681,19 @@ export function Skills() {
                 className="ml-2 bg-transparent outline-none w-28 md:w-40 font-normal placeholder:text-foreground/50 text-[13px] text-foreground"
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-foreground/50 hover:text-foreground shrink-0 ml-1"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="text-foreground/50 hover:text-foreground shrink-0 ml-1"
+                      aria-label={t('common:actions.clear')}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">{t('common:actions.clear')}</TooltipContent>
+                </Tooltip>
               )}
             </div>
 
@@ -720,16 +747,23 @@ export function Skills() {
             >
               {t('actions.installSkill')}
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={fetchSkills}
-              disabled={!isGatewayRunning}
-              className="h-8 w-8 ml-1 rounded-md border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 shadow-none text-muted-foreground hover:text-foreground"
-              title={t('refresh')}
-            >
-              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="shrink-0 ml-1">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={fetchSkills}
+                    disabled={!isGatewayRunning}
+                    className="h-8 w-8 rounded-md border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5 shadow-none text-muted-foreground hover:text-foreground"
+                    aria-label={t('refresh')}
+                  >
+                    <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">{t('refresh')}</TooltipContent>
+            </Tooltip>
           </div>
         </div>
 
@@ -827,13 +861,19 @@ export function Skills() {
                   className="ml-2 h-auto border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 text-[13px]"
                 />
                 {installQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setInstallQuery('')}
-                    className="text-foreground/50 hover:text-foreground shrink-0 ml-1"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={() => setInstallQuery('')}
+                        className="text-foreground/50 hover:text-foreground shrink-0 ml-1"
+                        aria-label={t('common:actions.clear')}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">{t('common:actions.clear')}</TooltipContent>
+                  </Tooltip>
                 )}
               </div>
               <Button
@@ -900,15 +940,23 @@ export function Skills() {
                           </span>
                         )}
                         {isInstalled ? (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handleUninstall(skill.slug)}
-                            disabled={isInstallLoading}
-                            className="h-8 shadow-none"
-                          >
-                            {isInstallLoading ? <LoadingSpinner size="sm" /> : <Trash2 className="h-3.5 w-3.5" />}
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="shrink-0">
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => handleUninstall(skill.slug)}
+                                  disabled={isInstallLoading}
+                                  className="h-8 shadow-none"
+                                  aria-label={t('detail.uninstall')}
+                                >
+                                  {isInstallLoading ? <LoadingSpinner size="sm" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                </Button>
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">{t('detail.uninstall')}</TooltipContent>
+                          </Tooltip>
                         ) : (
                           <Button
                             variant="default"
