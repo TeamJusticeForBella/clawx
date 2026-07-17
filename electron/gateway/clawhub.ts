@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { app, shell } from 'electron';
 import { getOpenClawConfigDir, ensureDir, getClawHubCliBinPath, getClawHubCliEntryPath, quoteForCmd } from '../utils/paths';
+import { isSafePath } from '../utils/shell-security';
 
 export interface ClawHubSearchParams {
     query: string;
@@ -380,7 +381,13 @@ export class ClawHubService {
             .map(v => v.trim());
         const uniqueCandidates = [...new Set(candidates)];
         if (preferredBaseDir && preferredBaseDir.trim() && fs.existsSync(preferredBaseDir.trim())) {
-            return preferredBaseDir.trim();
+            const trimmed = preferredBaseDir.trim();
+            // Security validation: ensure preferredBaseDir is within allowed directories
+            if (!isSafePath(trimmed)) {
+                console.warn(`Blocked attempt to resolve skill directory outside allowed boundaries: ${trimmed}`);
+                return null;
+            }
+            return trimmed;
         }
         const directSkillDir = uniqueCandidates
             .map((id) => path.join(this.workDir, 'skills', id))

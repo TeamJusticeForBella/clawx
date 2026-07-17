@@ -5,6 +5,7 @@ import { extname, join } from 'node:path';
 import { homedir } from 'node:os';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 const EXT_MIME_MAP: Record<string, string> = {
   '.png': 'image/png',
@@ -84,6 +85,17 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/stage-paths' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ filePaths: string[] }>(req);
+      if (!body || !Array.isArray(body.filePaths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid payload: filePaths must be an array' });
+        return true;
+      }
+      // Security validation: ensure all paths are within allowed directories
+      for (const filePath of body.filePaths) {
+        if (!isSafePath(filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
@@ -138,6 +150,17 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/thumbnails' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(req);
+      if (!body || !Array.isArray(body.paths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid payload: paths must be an array' });
+        return true;
+      }
+      // Security validation: ensure all paths are within allowed directories
+      for (const item of body.paths) {
+        if (!item || !isSafePath(item.filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
@@ -182,6 +205,11 @@ export async function handleFileRoutes(
       }
       const fsP = await import('node:fs/promises');
       if (body.filePath) {
+        // Security validation: ensure the user-supplied source path is safe
+        if (!isSafePath(body.filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+          return true;
+        }
         await fsP.copyFile(body.filePath, result.filePath);
       } else if (body.base64) {
         await fsP.writeFile(result.filePath, Buffer.from(body.base64, 'base64'));
