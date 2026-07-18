@@ -4,6 +4,7 @@ import { buildOpenClawControlUiUrl } from '../../utils/openclaw-control-ui';
 import { getSetting } from '../../utils/store';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleGatewayRoutes(
   req: IncomingMessage,
@@ -86,6 +87,17 @@ export async function handleGatewayRoutes(
         idempotencyKey: string;
         media?: Array<{ filePath: string; mimeType: string; fileName: string }>;
       }>(req);
+
+      if (body.media && body.media.length > 0) {
+        // Upfront security check: validate that all media file paths are within allowed directories
+        for (const m of body.media) {
+          if (!m || typeof m.filePath !== 'string' || !isSafePath(m.filePath)) {
+            sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+            return true;
+          }
+        }
+      }
+
       const VISION_MIME_TYPES = new Set([
         'image/png', 'image/jpeg', 'image/bmp', 'image/webp',
       ]);
