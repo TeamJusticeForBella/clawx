@@ -25,13 +25,16 @@ export type UsageGroup = {
   sortKey: number | string;
 };
 
+// Persistent, module-level Intl.DateTimeFormat instance to avoid redundant instantiation on every iteration in groupUsageHistory loop
+const usageDayFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+});
+
 export function formatUsageDay(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-  }).format(date);
+  return usageDayFormatter.format(date);
 }
 
 export function getUsageDaySortKey(timestamp: string): number {
