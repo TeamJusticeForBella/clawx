@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { hostApiFetch } from '@/lib/host-api';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 import logoSvg from '@/assets/logo.svg';
 
@@ -49,10 +50,11 @@ interface NavItemProps {
 }
 
 function NavItem({ to, icon, label, badge, collapsed, onClick }: NavItemProps) {
-  return (
+  const content = (
     <NavLink
       to={to}
       onClick={onClick}
+      aria-label={collapsed ? label : undefined}
       className={({ isActive }) =>
         cn(
           'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors',
@@ -83,6 +85,21 @@ function NavItem({ to, icon, label, badge, collapsed, onClick }: NavItemProps) {
       )}
     </NavLink>
   );
+
+  if (collapsed) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {content}
+        </TooltipTrigger>
+        <TooltipContent side="right">
+          <p>{label}</p>
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return content;
 }
 
 function getSessionBucket(activityMs: number, nowMs: number): SessionBucketKey {
@@ -213,6 +230,74 @@ export function Sidebar() {
     { to: '/cron', icon: <Clock className="h-[18px] w-[18px]" strokeWidth={2} />, label: t('sidebar.cronTasks') },
   ];
 
+  const newChatButton = (
+    <button
+      onClick={() => {
+        const { messages } = useChatStore.getState();
+        if (messages.length > 0) newSession();
+        navigate('/');
+      }}
+      aria-label={sidebarCollapsed ? t('sidebar.newChat') : undefined}
+      className={cn(
+        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors mb-2',
+        'bg-black/5 dark:bg-accent shadow-none border border-transparent text-foreground',
+        sidebarCollapsed && 'justify-center px-0',
+      )}
+    >
+      <div className="flex shrink-0 items-center justify-center text-foreground/80">
+        <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
+      </div>
+      {!sidebarCollapsed && <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.newChat')}</span>}
+    </button>
+  );
+
+  const settingsLink = (
+    <NavLink
+      to="/settings"
+      aria-label={sidebarCollapsed ? t('sidebar.settings') : undefined}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors',
+          'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
+          isActive && 'bg-black/5 dark:bg-white/10 text-foreground',
+          sidebarCollapsed ? 'justify-center px-0' : ''
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <div className={cn("flex shrink-0 items-center justify-center", isActive ? "text-foreground" : "text-muted-foreground")}>
+            <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2} />
+          </div>
+          {!sidebarCollapsed && <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.settings')}</span>}
+        </>
+      )}
+    </NavLink>
+  );
+
+  const devConsoleButton = (
+    <Button
+      variant="ghost"
+      aria-label={sidebarCollapsed ? t('common:sidebar.openClawPage') : undefined}
+      className={cn(
+        'flex items-center gap-2.5 rounded-lg px-2.5 py-2 h-auto text-[14px] font-medium transition-colors w-full mt-1',
+        'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
+        sidebarCollapsed ? 'justify-center px-0' : 'justify-start'
+      )}
+      onClick={openDevConsole}
+    >
+      <div className="flex shrink-0 items-center justify-center text-muted-foreground">
+        <Terminal className="h-[18px] w-[18px]" strokeWidth={2} />
+      </div>
+      {!sidebarCollapsed && (
+        <>
+          <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('common:sidebar.openClawPage')}</span>
+          <ExternalLink className="h-3 w-3 shrink-0 ml-auto opacity-50 text-muted-foreground" />
+        </>
+      )}
+    </Button>
+  );
+
   return (
     <aside
       className={cn(
@@ -230,39 +315,42 @@ export function Sidebar() {
             </span>
           </div>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"
-          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-        >
-          {sidebarCollapsed ? (
-            <PanelLeft className="h-[18px] w-[18px]" />
-          ) : (
-            <PanelLeftClose className="h-[18px] w-[18px]" />
-          )}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              aria-label={sidebarCollapsed ? t('common:sidebar.expandSidebar') : t('common:sidebar.collapseSidebar')}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeft className="h-[18px] w-[18px]" />
+              ) : (
+                <PanelLeftClose className="h-[18px] w-[18px]" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            <p>{sidebarCollapsed ? t('common:sidebar.expandSidebar') : t('common:sidebar.collapseSidebar')}</p>
+          </TooltipContent>
+        </Tooltip>
       </div>
 
       {/* Navigation */}
       <nav className="flex flex-col px-2 gap-0.5">
-        <button
-          onClick={() => {
-            const { messages } = useChatStore.getState();
-            if (messages.length > 0) newSession();
-            navigate('/');
-          }}
-          className={cn(
-            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors mb-2',
-            'bg-black/5 dark:bg-accent shadow-none border border-transparent text-foreground',
-            sidebarCollapsed && 'justify-center px-0',
-          )}
-        >
-          <div className="flex shrink-0 items-center justify-center text-foreground/80">
-            <Plus className="h-[18px] w-[18px]" strokeWidth={2} />
-          </div>
-          {!sidebarCollapsed && <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.newChat')}</span>}
-        </button>
+        {sidebarCollapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {newChatButton}
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <p>{t('sidebar.newChat')}</p>
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          newChatButton
+        )}
 
         {navItems.map((item) => (
           <NavItem
@@ -315,7 +403,7 @@ export function Sidebar() {
                         }}
                         className={cn(
                           'absolute right-1 flex items-center justify-center rounded p-0.5 transition-opacity',
-                          'opacity-0 group-hover:opacity-100',
+                          'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
                           'text-muted-foreground hover:text-destructive hover:bg-destructive/10',
                         )}
                       >
@@ -332,46 +420,31 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="p-2 mt-auto">
-        <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors',
-                'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
-                isActive && 'bg-black/5 dark:bg-white/10 text-foreground',
-                sidebarCollapsed ? 'justify-center px-0' : ''
-              )
-            }
-          >
-          {({ isActive }) => (
-            <>
-              <div className={cn("flex shrink-0 items-center justify-center", isActive ? "text-foreground" : "text-muted-foreground")}>
-                <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2} />
-              </div>
-              {!sidebarCollapsed && <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{t('sidebar.settings')}</span>}
-            </>
-          )}
-        </NavLink>
+        {sidebarCollapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {settingsLink}
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <p>{t('sidebar.settings')}</p>
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          settingsLink
+        )}
 
-        <Button
-          variant="ghost"
-          className={cn(
-            'flex items-center gap-2.5 rounded-lg px-2.5 py-2 h-auto text-[14px] font-medium transition-colors w-full mt-1',
-            'hover:bg-black/5 dark:hover:bg-white/5 text-foreground/80',
-            sidebarCollapsed ? 'justify-center px-0' : 'justify-start'
-          )}
-          onClick={openDevConsole}
-        >
-          <div className="flex shrink-0 items-center justify-center text-muted-foreground">
-            <Terminal className="h-[18px] w-[18px]" strokeWidth={2} />
-          </div>
-          {!sidebarCollapsed && (
-            <>
-              <span className="flex-1 text-left overflow-hidden text-ellipsis whitespace-nowrap">{t('common:sidebar.openClawPage')}</span>
-              <ExternalLink className="h-3 w-3 shrink-0 ml-auto opacity-50 text-muted-foreground" />
-            </>
-          )}
-        </Button>
+        {sidebarCollapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {devConsoleButton}
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <p>{t('common:sidebar.openClawPage')}</p>
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          devConsoleButton
+        )}
       </div>
 
       <ConfirmDialog
