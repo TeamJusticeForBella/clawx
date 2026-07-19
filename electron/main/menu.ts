@@ -2,7 +2,8 @@
  * Application Menu Configuration
  * Creates the native application menu for macOS/Windows/Linux
  */
-import { Menu, app, shell, BrowserWindow } from 'electron';
+import { Menu, app, BrowserWindow } from 'electron';
+import { safeOpenExternal } from '../utils/shell-security';
 
 /**
  * Create application menu
@@ -176,20 +177,20 @@ export function createMenu(): void {
         {
           label: 'Documentation',
           click: async () => {
-            await shell.openExternal('https://claw-x.com');
+            await safeOpenExternal('https://claw-x.com');
           },
         },
         {
           label: 'Report Issue',
           click: async () => {
-            await shell.openExternal('https://github.com/ValueCell-ai/ClawX/issues');
+            await safeOpenExternal('https://github.com/ValueCell-ai/ClawX/issues');
           },
         },
         { type: 'separator' },
         {
           label: 'OpenClaw Documentation',
           click: async () => {
-            await shell.openExternal('https://docs.openclaw.ai');
+            await safeOpenExternal('https://docs.openclaw.ai');
           },
         },
       ],
