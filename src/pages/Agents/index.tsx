@@ -15,6 +15,7 @@ import type { AgentSummary } from '@/types/agent';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import telegramIcon from '@/assets/channels/telegram.svg';
 import discordIcon from '@/assets/channels/discord.svg';
 import whatsappIcon from '@/assets/channels/whatsapp.svg';
@@ -41,7 +42,7 @@ interface ChannelGroupItem {
 }
 
 export function Agents() {
-  const { t } = useTranslation('agents');
+  const { t } = useTranslation(['agents', 'common']);
   const gatewayStatus = useGatewayStore((state) => state.status);
   const {
     agents,
@@ -208,7 +209,7 @@ function AgentCard({
   onOpenSettings: () => void;
   onDelete: () => void;
 }) {
-  const { t } = useTranslation('agents');
+  const { t } = useTranslation(['agents', 'common']);
   const boundChannelAccounts = channelGroups.flatMap((group) =>
     group.accounts
       .filter((account) => account.agentId === agent.id)
@@ -251,28 +252,42 @@ function AgentCard({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {!agent.isDefault && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="opacity-0 group-hover:opacity-100 h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
-                onClick={onDelete}
-                title={t('deleteAgent')}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
+                    onClick={onDelete}
+                    aria-label={t('deleteAgent')}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top">
+                  {t('deleteAgent')}
+                </TooltipContent>
+              </Tooltip>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className={cn(
-                'h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all',
-                !agent.isDefault && 'opacity-0 group-hover:opacity-100',
-              )}
-              onClick={onOpenSettings}
-              title={t('settings')}
-            >
-              <Settings2 className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    'h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 transition-all',
+                    !agent.isDefault && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                  )}
+                  onClick={onOpenSettings}
+                  aria-label={t('settings')}
+                >
+                  <Settings2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {t('settings')}
+              </TooltipContent>
+            </Tooltip>
           </div>
         </div>
         <p className="text-[13.5px] text-muted-foreground line-clamp-2 leading-[1.5]">
@@ -397,7 +412,7 @@ function AgentSettingsModal({
   channelGroups: ChannelGroupItem[];
   onClose: () => void;
 }) {
-  const { t } = useTranslation('agents');
+  const { t } = useTranslation(['agents', 'common']);
   const { updateAgent } = useAgentsStore();
   const [name, setName] = useState(agent.name);
   const [savingName, setSavingName] = useState(false);
@@ -445,14 +460,22 @@ function AgentSettingsModal({
               {t('settingsDialog.description')}
             </CardDescription>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="rounded-full h-8 w-8 -mr-2 -mt-2 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onClose}
+                className="rounded-full h-8 w-8 -mr-2 -mt-2 text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5"
+                aria-label={t('common:actions.close')}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {t('common:actions.close')}
+            </TooltipContent>
+          </Tooltip>
         </CardHeader>
         <CardContent className="space-y-6 pt-4 overflow-y-auto flex-1 p-6">
           <div className="space-y-4">
