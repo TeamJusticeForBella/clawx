@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ChatInput } from '@/pages/Chat/ChatInput';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -143,5 +143,49 @@ describe('ChatInput agent targeting', () => {
     fireEvent.click(screen.getByLabelText('Send'));
 
     expect(onSend).toHaveBeenCalledWith('Hello direct agent', undefined, 'research');
+  });
+
+  it('renders an attachment preview when a file is pasted', async () => {
+    const mockStaged = {
+      id: 'mock-id-123',
+      fileName: 'test-document.pdf',
+      mimeType: 'application/pdf',
+      fileSize: 1024 * 15,
+      stagedPath: '/mock/staged/test-document.pdf',
+      preview: null,
+    };
+
+    const { hostApiFetch: mockFetch } = await import('@/lib/host-api');
+    vi.mocked(mockFetch).mockResolvedValue(mockStaged);
+
+    render(
+      <TooltipProvider>
+        <ChatInput onSend={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    const textarea = screen.getByRole('textbox');
+
+    // Simulate pasting a file
+    const file = new File(['hello'], 'test-document.pdf', { type: 'application/pdf' });
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(pasteEvent, 'clipboardData', {
+      value: {
+        items: [
+          {
+            kind: 'file',
+            type: 'application/pdf',
+            getAsFile: () => file,
+          },
+        ],
+      },
+    });
+
+    fireEvent(textarea, pasteEvent);
+
+    // Wait for the attachment to be staged and rendered with the final size
+    await waitFor(() => {
+      expect(screen.getByText('15.0 KB')).toBeInTheDocument();
+    });
   });
 });
