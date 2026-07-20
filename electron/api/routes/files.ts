@@ -5,6 +5,7 @@ import { extname, join } from 'node:path';
 import { homedir } from 'node:os';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 const EXT_MIME_MAP: Record<string, string> = {
   '.png': 'image/png',
@@ -62,9 +63,8 @@ async function generateImagePreview(filePath: string, mimeType: string): Promise
     const size = img.getSize();
     const maxDim = 512;
     if (size.width > maxDim || size.height > maxDim) {
-      const resized = size.width >= size.height
-        ? img.resize({ width: maxDim })
-        : img.resize({ height: maxDim });
+      const resized =
+        size.width >= size.height ? img.resize({ width: maxDim }) : img.resize({ height: maxDim });
       return `data:image/png;base64,${resized.toPNG().toString('base64')}`;
     }
     const { readFile } = await import('node:fs/promises');
@@ -79,11 +79,22 @@ export async function handleFileRoutes(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  _ctx: HostApiContext,
+  _ctx: HostApiContext
 ): Promise<boolean> {
   if (url.pathname === '/api/files/stage-paths' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ filePaths: string[] }>(req);
+      if (!body || !body.filePaths || !Array.isArray(body.filePaths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid filePaths parameter' });
+        return true;
+      }
+      // Upfront path validation
+      for (const filePath of body.filePaths) {
+        if (!isSafePath(filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe path' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
@@ -137,7 +148,20 @@ export async function handleFileRoutes(
 
   if (url.pathname === '/api/files/thumbnails' && req.method === 'POST') {
     try {
-      const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(req);
+      const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(
+        req
+      );
+      if (!body || !body.paths || !Array.isArray(body.paths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid paths parameter' });
+        return true;
+      }
+      // Upfront path validation
+      for (const item of body.paths) {
+        if (!item || !item.filePath || !isSafePath(item.filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe path' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
@@ -166,9 +190,13 @@ export async function handleFileRoutes(
         filePath?: string;
         defaultFileName: string;
       }>(req);
+      if (body && body.filePath && !isSafePath(body.filePath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe path' });
+        return true;
+      }
       const ext = body.defaultFileName.includes('.')
         ? body.defaultFileName.split('.').pop()!
-        : (body.mimeType?.split('/')[1] || 'png');
+        : body.mimeType?.split('/')[1] || 'png';
       const result = await dialog.showSaveDialog({
         defaultPath: join(homedir(), 'Downloads', body.defaultFileName),
         filters: [

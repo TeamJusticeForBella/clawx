@@ -7,7 +7,19 @@
  * are sent with the message (no base64 over WebSocket).
  */
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { SendHorizontal, Square, X, Paperclip, FileText, Film, Music, FileArchive, File, Loader2, AtSign } from 'lucide-react';
+import {
+  SendHorizontal,
+  Square,
+  X,
+  Paperclip,
+  FileText,
+  Film,
+  Music,
+  FileArchive,
+  File,
+  Loader2,
+  AtSign,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Textarea } from '@/components/ui/textarea';
@@ -27,8 +39,8 @@ export interface FileAttachment {
   fileName: string;
   mimeType: string;
   fileSize: number;
-  stagedPath: string;        // disk path for gateway
-  preview: string | null;    // data URL for images, null for others
+  stagedPath: string; // disk path for gateway
+  preview: string | null; // data URL for images, null for others
   status: 'staging' | 'ready' | 'error';
   error?: string;
 }
@@ -53,8 +65,21 @@ function formatFileSize(bytes: number): string {
 function FileIcon({ mimeType, className }: { mimeType: string; className?: string }) {
   if (mimeType.startsWith('video/')) return <Film className={className} />;
   if (mimeType.startsWith('audio/')) return <Music className={className} />;
-  if (mimeType.startsWith('text/') || mimeType === 'application/json' || mimeType === 'application/xml') return <FileText className={className} />;
-  if (mimeType.includes('zip') || mimeType.includes('compressed') || mimeType.includes('archive') || mimeType.includes('tar') || mimeType.includes('rar') || mimeType.includes('7z')) return <FileArchive className={className} />;
+  if (
+    mimeType.startsWith('text/') ||
+    mimeType === 'application/json' ||
+    mimeType === 'application/xml'
+  )
+    return <FileText className={className} />;
+  if (
+    mimeType.includes('zip') ||
+    mimeType.includes('compressed') ||
+    mimeType.includes('archive') ||
+    mimeType.includes('tar') ||
+    mimeType.includes('rar') ||
+    mimeType.includes('7z')
+  )
+    return <FileArchive className={className} />;
   if (mimeType === 'application/pdf') return <FileText className={className} />;
   return <File className={className} />;
 }
@@ -85,7 +110,13 @@ function readFileAsBase64(file: globalThis.File): Promise<string> {
 
 // ── Component ────────────────────────────────────────────────────
 
-export function ChatInput({ onSend, onStop, disabled = false, sending = false, isEmpty = false }: ChatInputProps) {
+export function ChatInput({
+  onSend,
+  onStop,
+  disabled = false,
+  sending = false,
+  isEmpty = false,
+}: ChatInputProps) {
   const { t } = useTranslation('chat');
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<FileAttachment[]>([]);
@@ -99,15 +130,15 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
   const currentAgentId = useChatStore((s) => s.currentAgentId);
   const currentAgentName = useMemo(
     () => (agents ?? []).find((agent) => agent.id === currentAgentId)?.name ?? currentAgentId,
-    [agents, currentAgentId],
+    [agents, currentAgentId]
   );
   const mentionableAgents = useMemo(
     () => (agents ?? []).filter((agent) => agent.id !== currentAgentId),
-    [agents, currentAgentId],
+    [agents, currentAgentId]
   );
   const selectedTarget = useMemo(
     () => (agents ?? []).find((agent) => agent.id === targetAgentId) ?? null,
-    [agents, targetAgentId],
+    [agents, targetAgentId]
   );
   const showAgentPicker = mentionableAgents.length > 0;
 
@@ -156,9 +187,9 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
 
   const pickFiles = useCallback(async () => {
     try {
-      const result = await invokeIpc('dialog:open', {
+      const result = (await invokeIpc('dialog:open', {
         properties: ['openFile', 'multiSelections'],
-      }) as { canceled: boolean; filePaths?: string[] };
+      })) as { canceled: boolean; filePaths?: string[] };
       if (result.canceled || !result.filePaths?.length) return;
 
       // Add placeholder entries immediately
@@ -168,50 +199,61 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         tempIds.push(tempId);
         // Handle both Unix (/) and Windows (\) path separators
         const fileName = filePath.split(/[\\/]/).pop() || 'file';
-        setAttachments(prev => [...prev, {
-          id: tempId,
-          fileName,
-          mimeType: '',
-          fileSize: 0,
-          stagedPath: '',
-          preview: null,
-          status: 'staging' as const,
-        }]);
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id: tempId,
+            fileName,
+            mimeType: '',
+            fileSize: 0,
+            stagedPath: '',
+            preview: null,
+            status: 'staging' as const,
+          },
+        ]);
       }
 
       // Stage all files via IPC
       console.log('[pickFiles] Staging files:', result.filePaths);
-      const staged = await hostApiFetch<Array<{
-        id: string;
-        fileName: string;
-        mimeType: string;
-        fileSize: number;
-        stagedPath: string;
-        preview: string | null;
-      }>>('/api/files/stage-paths', {
+      const staged = await hostApiFetch<
+        Array<{
+          id: string;
+          fileName: string;
+          mimeType: string;
+          fileSize: number;
+          stagedPath: string;
+          preview: string | null;
+        }>
+      >('/api/files/stage-paths', {
         method: 'POST',
         body: JSON.stringify({ filePaths: result.filePaths }),
       });
-      console.log('[pickFiles] Stage result:', staged?.map(s => ({ id: s?.id, fileName: s?.fileName, mimeType: s?.mimeType, fileSize: s?.fileSize, stagedPath: s?.stagedPath, hasPreview: !!s?.preview })));
+      console.log(
+        '[pickFiles] Stage result:',
+        staged?.map((s) => ({
+          id: s?.id,
+          fileName: s?.fileName,
+          mimeType: s?.mimeType,
+          fileSize: s?.fileSize,
+          stagedPath: s?.stagedPath,
+          hasPreview: !!s?.preview,
+        }))
+      );
 
       // Update each placeholder with real data
-      setAttachments(prev => {
+      setAttachments((prev) => {
         let updated = [...prev];
         for (let i = 0; i < tempIds.length; i++) {
           const tempId = tempIds[i];
           const data = staged[i];
           if (data) {
-            updated = updated.map(a =>
-              a.id === tempId
-                ? { ...data, status: 'ready' as const }
-                : a,
+            updated = updated.map((a) =>
+              a.id === tempId ? { ...data, status: 'ready' as const } : a
             );
           } else {
             console.warn(`[pickFiles] No staged data for tempId=${tempId} at index ${i}`);
-            updated = updated.map(a =>
-              a.id === tempId
-                ? { ...a, status: 'error' as const, error: 'Staging failed' }
-                : a,
+            updated = updated.map((a) =>
+              a.id === tempId ? { ...a, status: 'error' as const, error: 'Staging failed' } : a
             );
           }
         }
@@ -221,11 +263,11 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
       console.error('[pickFiles] Failed to stage files:', err);
       // Mark any stuck 'staging' attachments as 'error' so the user can remove them
       // and the send button isn't permanently blocked
-      setAttachments(prev => prev.map(a =>
-        a.status === 'staging'
-          ? { ...a, status: 'error' as const, error: String(err) }
-          : a,
-      ));
+      setAttachments((prev) =>
+        prev.map((a) =>
+          a.status === 'staging' ? { ...a, status: 'error' as const, error: String(err) } : a
+        )
+      );
     }
   }, []);
 
@@ -234,15 +276,18 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
   const stageBufferFiles = useCallback(async (files: globalThis.File[]) => {
     for (const file of files) {
       const tempId = crypto.randomUUID();
-      setAttachments(prev => [...prev, {
-        id: tempId,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        fileSize: file.size,
-        stagedPath: '',
-        preview: null,
-        status: 'staging' as const,
-      }]);
+      setAttachments((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          fileSize: file.size,
+          stagedPath: '',
+          preview: null,
+          status: 'staging' as const,
+        },
+      ]);
 
       try {
         console.log(`[stageBuffer] Reading file: ${file.name} (${file.type}, ${file.size} bytes)`);
@@ -263,17 +308,19 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
             mimeType: file.type || 'application/octet-stream',
           }),
         });
-        console.log(`[stageBuffer] Staged: id=${staged?.id}, path=${staged?.stagedPath}, size=${staged?.fileSize}`);
-        setAttachments(prev => prev.map(a =>
-          a.id === tempId ? { ...staged, status: 'ready' as const } : a,
-        ));
+        console.log(
+          `[stageBuffer] Staged: id=${staged?.id}, path=${staged?.stagedPath}, size=${staged?.fileSize}`
+        );
+        setAttachments((prev) =>
+          prev.map((a) => (a.id === tempId ? { ...staged, status: 'ready' as const } : a))
+        );
       } catch (err) {
         console.error(`[stageBuffer] Error staging ${file.name}:`, err);
-        setAttachments(prev => prev.map(a =>
-          a.id === tempId
-            ? { ...a, status: 'error' as const, error: String(err) }
-            : a,
-        ));
+        setAttachments((prev) =>
+          prev.map((a) =>
+            a.id === tempId ? { ...a, status: 'error' as const, error: String(err) } : a
+          )
+        );
       }
     }
   }, []);
@@ -281,27 +328,37 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
   // ── Attachment management ──────────────────────────────────────
 
   const removeAttachment = useCallback((id: string) => {
-    setAttachments(prev => prev.filter(a => a.id !== id));
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
   }, []);
 
-  const allReady = attachments.length === 0 || attachments.every(a => a.status === 'ready');
+  const allReady = attachments.length === 0 || attachments.every((a) => a.status === 'ready');
   const hasFailedAttachments = attachments.some((a) => a.status === 'error');
   const canSend = (input.trim() || attachments.length > 0) && allReady && !disabled && !sending;
   const canStop = sending && !disabled && !!onStop;
 
   const handleSend = useCallback(() => {
     if (!canSend) return;
-    const readyAttachments = attachments.filter(a => a.status === 'ready');
+    const readyAttachments = attachments.filter((a) => a.status === 'ready');
     // Capture values before clearing — clear input immediately for snappy UX,
     // but keep attachments available for the async send
     const textToSend = input.trim();
     const attachmentsToSend = readyAttachments.length > 0 ? readyAttachments : undefined;
-    console.log(`[handleSend] text="${textToSend.substring(0, 50)}", attachments=${attachments.length}, ready=${readyAttachments.length}, sending=${!!attachmentsToSend}`);
+    console.log(
+      `[handleSend] text="${textToSend.substring(0, 50)}", attachments=${attachments.length}, ready=${readyAttachments.length}, sending=${!!attachmentsToSend}`
+    );
     if (attachmentsToSend) {
-      console.log('[handleSend] Attachment details:', attachmentsToSend.map(a => ({
-        id: a.id, fileName: a.fileName, mimeType: a.mimeType, fileSize: a.fileSize,
-        stagedPath: a.stagedPath, status: a.status, hasPreview: !!a.preview,
-      })));
+      console.log(
+        '[handleSend] Attachment details:',
+        attachmentsToSend.map((a) => ({
+          id: a.id,
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          fileSize: a.fileSize,
+          stagedPath: a.stagedPath,
+          status: a.status,
+          hasPreview: !!a.preview,
+        }))
+      );
     }
     setInput('');
     setAttachments([]);
@@ -333,7 +390,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         handleSend();
       }
     },
-    [handleSend, input, targetAgentId],
+    [handleSend, input, targetAgentId]
   );
 
   // Handle paste (Ctrl/Cmd+V with files)
@@ -354,7 +411,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         stageBufferFiles(pastedFiles);
       }
     },
-    [stageBufferFiles],
+    [stageBufferFiles]
   );
 
   // Handle drag & drop
@@ -381,14 +438,14 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         stageBufferFiles(Array.from(e.dataTransfer.files));
       }
     },
-    [stageBufferFiles],
+    [stageBufferFiles]
   );
 
   return (
     <div
       className={cn(
-        "p-4 pb-6 w-full mx-auto transition-all duration-300",
-        isEmpty ? "max-w-3xl" : "max-w-4xl"
+        'p-4 pb-6 w-full mx-auto transition-all duration-300',
+        isEmpty ? 'max-w-3xl' : 'max-w-4xl'
       )}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -409,7 +466,9 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         )}
 
         {/* Input Row */}
-        <div className={`relative bg-white dark:bg-card rounded-[28px] shadow-sm border p-1.5 transition-all ${dragOver ? 'border-primary ring-1 ring-primary' : 'border-black/10 dark:border-white/10'}`}>
+        <div
+          className={`relative bg-white dark:bg-card rounded-[28px] shadow-sm border p-1.5 transition-all ${dragOver ? 'border-primary ring-1 ring-primary' : 'border-black/10 dark:border-white/10'}`}
+        >
           {selectedTarget && (
             <div className="px-2.5 pt-2 pb-1">
               <button
@@ -441,9 +500,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="top">
-                {t('composer.attachFiles')}
-              </TooltipContent>
+              <TooltipContent side="top">{t('composer.attachFiles')}</TooltipContent>
             </Tooltip>
 
             {showAgentPicker && (
@@ -457,7 +514,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
                         className={cn(
                           'h-10 w-10 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 hover:text-foreground transition-colors focus-visible:ring-1',
                           (pickerOpen || selectedTarget) &&
-                            'bg-primary/10 text-primary hover:bg-primary/20',
+                            'bg-primary/10 text-primary hover:bg-primary/20'
                         )}
                         onClick={() => setPickerOpen((open) => !open)}
                         disabled={disabled || sending}
@@ -467,9 +524,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
                       </Button>
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent side="top">
-                    {t('composer.pickAgent')}
-                  </TooltipContent>
+                  <TooltipContent side="top">{t('composer.pickAgent')}</TooltipContent>
                 </Tooltip>
                 {pickerOpen && (
                   <div className="absolute left-0 bottom-full z-20 mb-2 w-72 overflow-hidden rounded-2xl border border-black/10 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-card">
@@ -528,7 +583,7 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
                       'h-10 w-10 rounded-full transition-colors focus-visible:ring-1',
                       sending || canSend
                         ? 'bg-black/5 dark:bg-white/10 text-foreground hover:bg-black/10 dark:hover:bg-white/20'
-                        : 'text-muted-foreground/50 hover:bg-transparent bg-transparent',
+                        : 'text-muted-foreground/50 hover:bg-transparent bg-transparent'
                     )}
                     variant="ghost"
                     aria-label={sending ? t('composer.stop') : t('composer.send')}
@@ -549,12 +604,18 @@ export function ChatInput({ onSend, onStop, disabled = false, sending = false, i
         </div>
         <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground/60 px-4">
           <div className="flex items-center gap-1.5">
-            <div className={cn("w-1.5 h-1.5 rounded-full", gatewayStatus.state === 'running' ? "bg-green-500/80" : "bg-red-500/80")} />
+            <div
+              className={cn(
+                'w-1.5 h-1.5 rounded-full',
+                gatewayStatus.state === 'running' ? 'bg-green-500/80' : 'bg-red-500/80'
+              )}
+            />
             <span>
               {t('composer.gatewayStatus', {
-                state: gatewayStatus.state === 'running'
-                  ? t('composer.gatewayConnected')
-                  : gatewayStatus.state,
+                state:
+                  gatewayStatus.state === 'running'
+                    ? t('composer.gatewayConnected')
+                    : gatewayStatus.state,
                 port: gatewayStatus.port,
                 pid: gatewayStatus.pid ? `| pid: ${gatewayStatus.pid}` : '',
               })}
@@ -588,6 +649,7 @@ function AttachmentPreview({
   attachment: FileAttachment;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation('chat');
   const isImage = attachment.mimeType.startsWith('image/') && attachment.preview;
 
   return (
@@ -604,7 +666,10 @@ function AttachmentPreview({
       ) : (
         // Generic file card
         <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 max-w-[200px]">
-          <FileIcon mimeType={attachment.mimeType} className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <FileIcon
+            mimeType={attachment.mimeType}
+            className="h-5 w-5 shrink-0 text-muted-foreground"
+          />
           <div className="min-w-0 overflow-hidden">
             <p className="text-xs font-medium truncate">{attachment.fileName}</p>
             <p className="text-[10px] text-muted-foreground">
@@ -639,9 +704,7 @@ function AttachmentPreview({
             <X className="h-3 w-3" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top">
-          {t('composer.removeAttachment')}
-        </TooltipContent>
+        <TooltipContent side="top">{t('composer.removeAttachment')}</TooltipContent>
       </Tooltip>
     </div>
   );
@@ -666,9 +729,7 @@ function AgentPickerItem({
       )}
     >
       <span className="text-[14px] font-medium text-foreground">{agent.name}</span>
-      <span className="text-[11px] text-muted-foreground">
-        {agent.modelDisplay}
-      </span>
+      <span className="text-[11px] text-muted-foreground">{agent.modelDisplay}</span>
     </button>
   );
 }
