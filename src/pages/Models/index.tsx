@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeft,
@@ -19,9 +19,33 @@ import {
   type UsageHistoryEntry,
   type UsageWindow,
 } from './usage-history';
+
 const DEFAULT_USAGE_FETCH_MAX_ATTEMPTS = 6;
 const WINDOWS_USAGE_FETCH_MAX_ATTEMPTS = 10;
 const USAGE_FETCH_RETRY_DELAY_MS = 1500;
+
+// Stable module-level constants to provide stable references and optimize performance.
+const EMPTY_ARRAY: UsageHistoryEntry[] = [];
+const USAGE_PAGE_SIZE = 5;
+
+// Persistent, module-level formatters to avoid redundant instantiation on every render.
+const tokenCountFormatter = new Intl.NumberFormat();
+const usageTimestampFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function formatTokenCount(value: number): string {
+  return tokenCountFormatter.format(value);
+}
+
+function formatUsageTimestamp(timestamp: string): string {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return timestamp;
+  return usageTimestampFormatter.format(date);
+}
 
 export function Models() {
   const { t } = useTranslation(['dashboard', 'settings']);
@@ -32,7 +56,7 @@ export function Models() {
     ? WINDOWS_USAGE_FETCH_MAX_ATTEMPTS
     : DEFAULT_USAGE_FETCH_MAX_ATTEMPTS;
 
-  const [usageHistory, setUsageHistory] = useState<UsageHistoryEntry[]>([]);
+  const [usageHistory, setUsageHistory] = useState<UsageHistoryEntry[]>(EMPTY_ARRAY);
   const [usageGroupBy, setUsageGroupBy] = useState<UsageGroupBy>('model');
   const [usageWindow, setUsageWindow] = useState<UsageWindow>('7d');
   const [usagePage, setUsagePage] = useState(1);
@@ -118,7 +142,7 @@ export function Models() {
           }, USAGE_FETCH_RETRY_DELAY_MS);
           return;
         }
-        setUsageHistory([]);
+        setUsageHistory(EMPTY_ARRAY);
         trackUiEvent('models.token_usage_fetch_exhausted', {
           generation,
           attempt,
@@ -138,13 +162,28 @@ export function Models() {
     };
   }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
-  const visibleUsageHistory = isGatewayRunning ? usageHistory : [];
-  const filteredUsageHistory = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
-  const usageGroups = groupUsageHistory(filteredUsageHistory, usageGroupBy);
-  const usagePageSize = 5;
-  const usageTotalPages = Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize));
+  const visibleUsageHistory = useMemo(() => {
+    return isGatewayRunning ? usageHistory : EMPTY_ARRAY;
+  }, [isGatewayRunning, usageHistory]);
+
+  const filteredUsageHistory = useMemo(() => {
+    return filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
+  }, [visibleUsageHistory, usageWindow]);
+
+  const usageGroups = useMemo(() => {
+    return groupUsageHistory(filteredUsageHistory, usageGroupBy);
+  }, [filteredUsageHistory, usageGroupBy]);
+
+  const usageTotalPages = useMemo(() => {
+    return Math.max(1, Math.ceil(filteredUsageHistory.length / USAGE_PAGE_SIZE));
+  }, [filteredUsageHistory.length]);
+
   const safeUsagePage = Math.min(usagePage, usageTotalPages);
-  const pagedUsageHistory = filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
+
+  const pagedUsageHistory = useMemo(() => {
+    return filteredUsageHistory.slice((safeUsagePage - 1) * USAGE_PAGE_SIZE, safeUsagePage * USAGE_PAGE_SIZE);
+  }, [filteredUsageHistory, safeUsagePage]);
+
   const usageLoading = isGatewayRunning && visibleUsageHistory.length === 0;
 
   return (
@@ -361,22 +400,7 @@ export function Models() {
   );
 }
 
-function formatTokenCount(value: number): string {
-  return Intl.NumberFormat().format(value);
-}
-
-function formatUsageTimestamp(timestamp: string): string {
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
-}
-
-function UsageBarChart({
+const UsageBarChart = memo(function UsageBarChart({
   groups,
   emptyLabel,
   totalLabel,
@@ -464,11 +488,11 @@ function UsageBarChart({
       ))}
     </div>
   );
-}
+});
 
 export default Models;
 
-function UsageContentPopup({
+const UsageContentPopup = memo(function UsageContentPopup({
   entry,
   onClose,
   title,
@@ -514,4 +538,4 @@ function UsageContentPopup({
       </div>
     </div>
   );
-}
+});
