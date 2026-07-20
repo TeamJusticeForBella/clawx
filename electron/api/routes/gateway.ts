@@ -4,12 +4,13 @@ import { buildOpenClawControlUiUrl } from '../../utils/openclaw-control-ui';
 import { getSetting } from '../../utils/store';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleGatewayRoutes(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  ctx: HostApiContext,
+  ctx: HostApiContext
 ): Promise<boolean> {
   if (url.pathname === '/api/app/gateway-info' && req.method === 'GET') {
     const status = ctx.gatewayManager.getStatus();
@@ -86,9 +87,19 @@ export async function handleGatewayRoutes(
         idempotencyKey: string;
         media?: Array<{ filePath: string; mimeType: string; fileName: string }>;
       }>(req);
-      const VISION_MIME_TYPES = new Set([
-        'image/png', 'image/jpeg', 'image/bmp', 'image/webp',
-      ]);
+      if (body && body.media) {
+        if (!Array.isArray(body.media)) {
+          sendJson(res, 400, { success: false, error: 'Invalid media parameter' });
+          return true;
+        }
+        for (const m of body.media) {
+          if (!m || !m.filePath || !isSafePath(m.filePath)) {
+            sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe path in media' });
+            return true;
+          }
+        }
+      }
+      const VISION_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/bmp', 'image/webp']);
       const imageAttachments: Array<{ content: string; mimeType: string; fileName: string }> = [];
       const fileReferences: string[] = [];
       if (body.media && body.media.length > 0) {
@@ -106,9 +117,10 @@ export async function handleGatewayRoutes(
         }
       }
 
-      const message = fileReferences.length > 0
-        ? [body.message, ...fileReferences].filter(Boolean).join('\n')
-        : body.message;
+      const message =
+        fileReferences.length > 0
+          ? [body.message, ...fileReferences].filter(Boolean).join('\n')
+          : body.message;
       const rpcParams: Record<string, unknown> = {
         sessionKey: body.sessionKey,
         message,

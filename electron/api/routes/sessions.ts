@@ -3,12 +3,13 @@ import { join } from 'node:path';
 import { getOpenClawConfigDir } from '../../utils/paths';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleSessionRoutes(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  _ctx: HostApiContext,
+  _ctx: HostApiContext
 ): Promise<boolean> {
   if (url.pathname === '/api/sessions/delete' && req.method === 'POST') {
     try {
@@ -20,7 +21,10 @@ export async function handleSessionRoutes(
       }
       const parts = sessionKey.split(':');
       if (parts.length < 3) {
-        sendJson(res, 400, { success: false, error: `sessionKey has too few parts: ${sessionKey}` });
+        sendJson(res, 400, {
+          success: false,
+          error: `sessionKey has too few parts: ${sessionKey}`,
+        });
         return true;
       }
       const agentId = parts[1];
@@ -33,8 +37,9 @@ export async function handleSessionRoutes(
       let uuidFileName: string | undefined;
       let resolvedSrcPath: string | undefined;
       if (Array.isArray(sessionsJson.sessions)) {
-        const entry = (sessionsJson.sessions as Array<Record<string, unknown>>)
-          .find((s) => s.key === sessionKey || s.sessionKey === sessionKey);
+        const entry = (sessionsJson.sessions as Array<Record<string, unknown>>).find(
+          (s) => s.key === sessionKey || s.sessionKey === sessionKey
+        );
         if (entry) {
           uuidFileName = (entry.file ?? entry.fileName ?? entry.path) as string | undefined;
           if (!uuidFileName && typeof entry.id === 'string') {
@@ -48,7 +53,9 @@ export async function handleSessionRoutes(
           uuidFileName = val;
         } else if (typeof val === 'object' && val !== null) {
           const entry = val as Record<string, unknown>;
-          const absFile = (entry.sessionFile ?? entry.file ?? entry.fileName ?? entry.path) as string | undefined;
+          const absFile = (entry.sessionFile ?? entry.file ?? entry.fileName ?? entry.path) as
+            | string
+            | undefined;
           if (absFile) {
             if (absFile.startsWith('/') || absFile.match(/^[A-Za-z]:\\/)) {
               resolvedSrcPath = absFile;
@@ -62,14 +69,25 @@ export async function handleSessionRoutes(
         }
       }
       if (!uuidFileName && !resolvedSrcPath) {
-        sendJson(res, 404, { success: false, error: `Cannot resolve file for session: ${sessionKey}` });
+        sendJson(res, 404, {
+          success: false,
+          error: `Cannot resolve file for session: ${sessionKey}`,
+        });
         return true;
       }
       if (!resolvedSrcPath) {
         if (!uuidFileName!.endsWith('.jsonl')) uuidFileName = `${uuidFileName}.jsonl`;
         resolvedSrcPath = join(sessionsDir, uuidFileName!);
       }
+      if (!isSafePath(resolvedSrcPath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe session path' });
+        return true;
+      }
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
+      if (!isSafePath(dstPath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Unsafe session path' });
+        return true;
+      }
       try {
         await fsP.access(resolvedSrcPath);
         await fsP.rename(resolvedSrcPath, dstPath);
@@ -79,8 +97,9 @@ export async function handleSessionRoutes(
       const raw2 = await fsP.readFile(sessionsJsonPath, 'utf8');
       const json2 = JSON.parse(raw2) as Record<string, unknown>;
       if (Array.isArray(json2.sessions)) {
-        json2.sessions = (json2.sessions as Array<Record<string, unknown>>)
-          .filter((s) => s.key !== sessionKey && s.sessionKey !== sessionKey);
+        json2.sessions = (json2.sessions as Array<Record<string, unknown>>).filter(
+          (s) => s.key !== sessionKey && s.sessionKey !== sessionKey
+        );
       } else if (json2[sessionKey]) {
         delete json2[sessionKey];
       }
