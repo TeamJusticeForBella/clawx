@@ -39,6 +39,36 @@ function imageSrc(img: ExtractedImage): string | null {
   return null;
 }
 
+const REMARK_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS = {
+  code({ className, children, ...props }: React.ComponentPropsWithoutRef<'code'>) {
+    const match = /language-(\w+)/.exec(className || '');
+    const isInline = !match && !className;
+    if (isInline) {
+      return (
+        <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
+          {children}
+        </code>
+      );
+    }
+    return (
+      <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
+        <code className={cn('text-sm font-mono', className)} {...props}>
+          {children}
+        </code>
+      </pre>
+    );
+  },
+  a({ href, children, ...props }: React.ComponentPropsWithoutRef<'a'>) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all" {...props}>
+        {children}
+      </a>
+    );
+  },
+};
+
 export const ChatMessage = memo(function ChatMessage({
   message,
   showThinking,
@@ -361,34 +391,8 @@ function MessageBubble({
       ) : (
         <div className="prose prose-sm dark:prose-invert max-w-none break-words break-all">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              code({ className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || '');
-                const isInline = !match && !className;
-                if (isInline) {
-                  return (
-                    <code className="bg-background/50 px-1.5 py-0.5 rounded text-sm font-mono break-words break-all" {...props}>
-                      {children}
-                    </code>
-                  );
-                }
-                return (
-                  <pre className="bg-background/50 rounded-lg p-4 overflow-x-auto">
-                    <code className={cn('text-sm font-mono', className)} {...props}>
-                      {children}
-                    </code>
-                  </pre>
-                );
-              },
-              a({ href, children }) {
-                return (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-words break-all">
-                    {children}
-                  </a>
-                );
-              },
-            }}
+            remarkPlugins={REMARK_PLUGINS}
+            components={MARKDOWN_COMPONENTS}
           >
             {text}
           </ReactMarkdown>
@@ -424,7 +428,7 @@ function ThinkingBlock({ content }: { content: string }) {
       {expanded && (
         <div className="px-3 pb-3 text-muted-foreground">
           <div className="prose prose-sm dark:prose-invert max-w-none opacity-75">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{content}</ReactMarkdown>
           </div>
         </div>
       )}
