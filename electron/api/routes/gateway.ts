@@ -4,6 +4,7 @@ import { buildOpenClawControlUiUrl } from '../../utils/openclaw-control-ui';
 import { getSetting } from '../../utils/store';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleGatewayRoutes(
   req: IncomingMessage,
@@ -92,6 +93,16 @@ export async function handleGatewayRoutes(
       const imageAttachments: Array<{ content: string; mimeType: string; fileName: string }> = [];
       const fileReferences: string[] = [];
       if (body.media && body.media.length > 0) {
+        if (!Array.isArray(body.media)) {
+          sendJson(res, 400, { success: false, error: 'Invalid media parameter' });
+          return true;
+        }
+        for (const m of body.media) {
+          if (!m?.filePath || !isSafePath(m.filePath)) {
+            sendJson(res, 403, { success: false, error: 'Access denied: Unsafe path' });
+            return true;
+          }
+        }
         const fsP = await import('node:fs/promises');
         for (const m of body.media) {
           fileReferences.push(`[media attached: ${m.filePath} (${m.mimeType}) | ${m.filePath}]`);
