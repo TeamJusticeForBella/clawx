@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { getOpenClawConfigDir } from '../../utils/paths';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 export async function handleSessionRoutes(
   req: IncomingMessage,
@@ -68,6 +69,11 @@ export async function handleSessionRoutes(
       if (!resolvedSrcPath) {
         if (!uuidFileName!.endsWith('.jsonl')) uuidFileName = `${uuidFileName}.jsonl`;
         resolvedSrcPath = join(sessionsDir, uuidFileName!);
+      }
+      // Upfront security validation before any filesystem modifications occur
+      if (!isSafePath(resolvedSrcPath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden' });
+        return true;
       }
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       try {

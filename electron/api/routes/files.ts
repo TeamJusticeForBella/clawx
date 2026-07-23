@@ -5,6 +5,7 @@ import { extname, join } from 'node:path';
 import { homedir } from 'node:os';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
+import { isSafePath } from '../../utils/shell-security';
 
 const EXT_MIME_MAP: Record<string, string> = {
   '.png': 'image/png',
@@ -84,6 +85,17 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/stage-paths' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ filePaths: string[] }>(req);
+      if (!body || !Array.isArray(body.filePaths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid payload: filePaths must be an array' });
+        return true;
+      }
+      // Upfront security validation before any filesystem operations occur
+      for (const filePath of body.filePaths) {
+        if (!isSafePath(filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
@@ -138,6 +150,17 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/thumbnails' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(req);
+      if (!body || !Array.isArray(body.paths)) {
+        sendJson(res, 400, { success: false, error: 'Invalid payload: paths must be an array' });
+        return true;
+      }
+      // Upfront security validation before any filesystem operations occur
+      for (const item of body.paths) {
+        if (!item || !isSafePath(item.filePath)) {
+          sendJson(res, 403, { success: false, error: 'Forbidden' });
+          return true;
+        }
+      }
       const fsP = await import('node:fs/promises');
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
@@ -166,6 +189,11 @@ export async function handleFileRoutes(
         filePath?: string;
         defaultFileName: string;
       }>(req);
+      // Upfront security validation before showing any dialog or performing filesystem operations
+      if (body.filePath && !isSafePath(body.filePath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden' });
+        return true;
+      }
       const ext = body.defaultFileName.includes('.')
         ? body.defaultFileName.split('.').pop()!
         : (body.mimeType?.split('/')[1] || 'png');

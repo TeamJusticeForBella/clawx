@@ -588,6 +588,7 @@ function AttachmentPreview({
   attachment: FileAttachment;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   const isImage = attachment.mimeType.startsWith('image/') && attachment.preview;
 
   return (
