@@ -361,19 +361,24 @@ export function Models() {
   );
 }
 
+// Persistent formatting instances to avoid expensive redundant instantiation in loops/renders
+const tokenCountFormatter = new Intl.NumberFormat();
+
+const usageTimestampFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function formatTokenCount(value: number): string {
-  return Intl.NumberFormat().format(value);
+  return tokenCountFormatter.format(value);
 }
 
 function formatUsageTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return usageTimestampFormatter.format(date);
 }
 
 function UsageBarChart({
