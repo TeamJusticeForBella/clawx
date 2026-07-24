@@ -17,12 +17,13 @@
  * the Electron IPC system to display UI in the ClawX frontend.
  */
 import { EventEmitter } from 'events';
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow } from 'electron';
 import { logger } from './logger';
 import { saveProvider, getProvider, ProviderConfig } from './secure-storage';
 import { getProviderDefaultModel } from './provider-registry';
 import { isOpenClawPresent } from './paths';
 import { proxyAwareFetch } from './proxy-fetch';
+import { safeOpenExternal } from './shell-security';
 import {
     loginMiniMaxPortalOAuth,
     type MiniMaxOAuthToken,
@@ -126,7 +127,7 @@ class DeviceOAuthManager extends EventEmitter {
             openUrl: async (url) => {
                 logger.info(`[DeviceOAuth] MiniMax opening browser: ${url}`);
                 // Open the authorization URL in the system browser
-                shell.openExternal(url).catch((err) =>
+                safeOpenExternal(url).catch((err) =>
                     logger.warn(`[DeviceOAuth] Failed to open browser:`, err)
                 );
             },
@@ -174,7 +175,7 @@ class DeviceOAuthManager extends EventEmitter {
         const token: QwenOAuthToken = await this.runWithProxyAwareFetch(() => loginQwenPortalOAuth({
             openUrl: async (url) => {
                 logger.info(`[DeviceOAuth] Qwen opening browser: ${url}`);
-                shell.openExternal(url).catch((err) =>
+                safeOpenExternal(url).catch((err) =>
                     logger.warn(`[DeviceOAuth] Failed to open browser:`, err)
                 );
             },
