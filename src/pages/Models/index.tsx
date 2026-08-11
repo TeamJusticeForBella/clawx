@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ChevronLeft,
@@ -22,6 +22,8 @@ import {
 const DEFAULT_USAGE_FETCH_MAX_ATTEMPTS = 6;
 const WINDOWS_USAGE_FETCH_MAX_ATTEMPTS = 10;
 const USAGE_FETCH_RETRY_DELAY_MS = 1500;
+const USAGE_PAGE_SIZE = 5;
+const EMPTY_ARRAY: UsageHistoryEntry[] = [];
 
 export function Models() {
   const { t } = useTranslation(['dashboard', 'settings']);
@@ -138,14 +140,61 @@ export function Models() {
     };
   }, [isGatewayRunning, gatewayStatus.connectedAt, gatewayStatus.pid, usageFetchMaxAttempts]);
 
-  const visibleUsageHistory = isGatewayRunning ? usageHistory : [];
-  const filteredUsageHistory = filterUsageHistoryByWindow(visibleUsageHistory, usageWindow);
-  const usageGroups = groupUsageHistory(filteredUsageHistory, usageGroupBy);
-  const usagePageSize = 5;
-  const usageTotalPages = Math.max(1, Math.ceil(filteredUsageHistory.length / usagePageSize));
-  const safeUsagePage = Math.min(usagePage, usageTotalPages);
-  const pagedUsageHistory = filteredUsageHistory.slice((safeUsagePage - 1) * usagePageSize, safeUsagePage * usagePageSize);
+  // Optimization: Memoize derived usage history data to prevent expensive
+  // recalculations on every render (e.g. during usage page navigation).
+  const visibleUsageHistory = useMemo(
+    () => (isGatewayRunning ? usageHistory : EMPTY_ARRAY),
+    [isGatewayRunning, usageHistory],
+  );
+
+  const filteredUsageHistory = useMemo(
+    () => filterUsageHistoryByWindow(visibleUsageHistory, usageWindow),
+    [visibleUsageHistory, usageWindow],
+  );
+
+  const usageGroups = useMemo(
+    () => groupUsageHistory(filteredUsageHistory, usageGroupBy),
+    [filteredUsageHistory, usageGroupBy],
+  );
+
+  const usageTotalPages = useMemo(
+    () => Math.max(1, Math.ceil(filteredUsageHistory.length / USAGE_PAGE_SIZE)),
+    [filteredUsageHistory.length],
+  );
+
+  const safeUsagePage = useMemo(
+    () => Math.min(usagePage, usageTotalPages),
+    [usagePage, usageTotalPages],
+  );
+
+  const pagedUsageHistory = useMemo(
+    () =>
+      filteredUsageHistory.slice(
+        (safeUsagePage - 1) * USAGE_PAGE_SIZE,
+        safeUsagePage * USAGE_PAGE_SIZE,
+      ),
+    [filteredUsageHistory, safeUsagePage],
+  );
+
   const usageLoading = isGatewayRunning && visibleUsageHistory.length === 0;
+
+  // Optimization: Use stable callback references for event handlers
+  // to avoid triggering re-renders of memoized sub-components.
+  const handlePrevPage = useCallback(() => {
+    setUsagePage((page) => Math.max(1, page - 1));
+  }, []);
+
+  const handleNextPage = useCallback(() => {
+    setUsagePage((page) => Math.min(usageTotalPages, page + 1));
+  }, [usageTotalPages]);
+
+  const handleViewContent = useCallback((entry: UsageHistoryEntry) => {
+    setSelectedUsageEntry(entry);
+  }, []);
+
+  const handleClosePopup = useCallback(() => {
+    setSelectedUsageEntry(null);
+  }, []);
 
   return (
     <div className="flex flex-col -m-6 dark:bg-background h-[calc(100vh-2.5rem)] overflow-hidden">
@@ -267,50 +316,12 @@ export function Models() {
 
                   <div className="space-y-3 pt-2">
                     {pagedUsageHistory.map((entry) => (
-                      <div
+                      <UsageHistoryCard
                         key={`${entry.sessionId}-${entry.timestamp}`}
-                        className="rounded-2xl bg-transparent border border-black/10 dark:border-white/10 p-5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-[15px] text-foreground truncate">
-                              {entry.model || t('dashboard:recentTokenHistory.unknownModel')}
-                            </p>
-                            <p className="text-[13px] text-muted-foreground truncate mt-0.5">
-                              {[entry.provider, entry.agentId, entry.sessionId].filter(Boolean).join(' • ')}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="font-bold text-[15px]">{formatTokenCount(entry.totalTokens)}</p>
-                            <p className="text-[12px] text-muted-foreground mt-0.5">
-                              {formatUsageTimestamp(entry.timestamp)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] font-medium text-muted-foreground">
-                          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-sky-500"></div>{t('dashboard:recentTokenHistory.input', { value: formatTokenCount(entry.inputTokens) })}</span>
-                          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-violet-500"></div>{t('dashboard:recentTokenHistory.output', { value: formatTokenCount(entry.outputTokens) })}</span>
-                          {entry.cacheReadTokens > 0 && (
-                            <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500"></div>{t('dashboard:recentTokenHistory.cacheRead', { value: formatTokenCount(entry.cacheReadTokens) })}</span>
-                          )}
-                          {entry.cacheWriteTokens > 0 && (
-                            <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500"></div>{t('dashboard:recentTokenHistory.cacheWrite', { value: formatTokenCount(entry.cacheWriteTokens) })}</span>
-                          )}
-                          {typeof entry.costUsd === 'number' && Number.isFinite(entry.costUsd) && (
-                            <span className="flex items-center gap-1.5 ml-auto text-foreground/80 bg-black/5 dark:bg-white/5 px-2 py-0.5 rounded-md">{t('dashboard:recentTokenHistory.cost', { amount: entry.costUsd.toFixed(4) })}</span>
-                          )}
-                          {devModeUnlocked && entry.content && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-6 rounded-full px-2.5 text-[11.5px] border-black/10 dark:border-white/10"
-                              onClick={() => setSelectedUsageEntry(entry)}
-                            >
-                              {t('dashboard:recentTokenHistory.viewContent')}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
+                        entry={entry}
+                        devModeUnlocked={devModeUnlocked}
+                        onViewContent={handleViewContent}
+                      />
                     ))}
                   </div>
 
@@ -322,7 +333,7 @@ export function Models() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setUsagePage((page) => Math.max(1, page - 1))}
+                        onClick={handlePrevPage}
                         disabled={safeUsagePage <= 1}
                         className="rounded-full px-4 h-9 border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5"
                       >
@@ -332,7 +343,7 @@ export function Models() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setUsagePage((page) => Math.min(usageTotalPages, page + 1))}
+                        onClick={handleNextPage}
                         disabled={safeUsagePage >= usageTotalPages}
                         className="rounded-full px-4 h-9 border-black/10 dark:border-white/10 bg-transparent hover:bg-black/5 dark:hover:bg-white/5"
                       >
@@ -351,7 +362,7 @@ export function Models() {
       {devModeUnlocked && selectedUsageEntry && (
         <UsageContentPopup
           entry={selectedUsageEntry}
-          onClose={() => setSelectedUsageEntry(null)}
+          onClose={handleClosePopup}
           title={t('dashboard:recentTokenHistory.contentDialogTitle')}
           closeLabel={t('dashboard:recentTokenHistory.close')}
           unknownModelLabel={t('dashboard:recentTokenHistory.unknownModel')}
@@ -365,6 +376,67 @@ function formatTokenCount(value: number): string {
   return Intl.NumberFormat().format(value);
 }
 
+/**
+ * Optimization: UsageHistoryCard is memoized to prevent re-rendering all list
+ * items when unrelated state changes (like current page or window) occur in the parent.
+ */
+const UsageHistoryCard = memo(function UsageHistoryCard({
+  entry,
+  devModeUnlocked,
+  onViewContent,
+}: {
+  entry: UsageHistoryEntry;
+  devModeUnlocked: boolean;
+  onViewContent: (entry: UsageHistoryEntry) => void;
+}) {
+  const { t } = useTranslation(['dashboard']);
+  return (
+    <div
+      className="rounded-2xl bg-transparent border border-black/10 dark:border-white/10 p-5 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold text-[15px] text-foreground truncate">
+            {entry.model || t('dashboard:recentTokenHistory.unknownModel')}
+          </p>
+          <p className="text-[13px] text-muted-foreground truncate mt-0.5">
+            {[entry.provider, entry.agentId, entry.sessionId].filter(Boolean).join(' • ')}
+          </p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="font-bold text-[15px]">{formatTokenCount(entry.totalTokens)}</p>
+          <p className="text-[12px] text-muted-foreground mt-0.5">
+            {formatUsageTimestamp(entry.timestamp)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] font-medium text-muted-foreground">
+        <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-sky-500"></div>{t('dashboard:recentTokenHistory.input', { value: formatTokenCount(entry.inputTokens) })}</span>
+        <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-violet-500"></div>{t('dashboard:recentTokenHistory.output', { value: formatTokenCount(entry.outputTokens) })}</span>
+        {entry.cacheReadTokens > 0 && (
+          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500"></div>{t('dashboard:recentTokenHistory.cacheRead', { value: formatTokenCount(entry.cacheReadTokens) })}</span>
+        )}
+        {entry.cacheWriteTokens > 0 && (
+          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500"></div>{t('dashboard:recentTokenHistory.cacheWrite', { value: formatTokenCount(entry.cacheWriteTokens) })}</span>
+        )}
+        {typeof entry.costUsd === 'number' && Number.isFinite(entry.costUsd) && (
+          <span className="flex items-center gap-1.5 ml-auto text-foreground/80 bg-black/5 dark:bg-white/5 px-2 py-0.5 rounded-md">{t('dashboard:recentTokenHistory.cost', { amount: entry.costUsd.toFixed(4) })}</span>
+        )}
+        {devModeUnlocked && entry.content && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 rounded-full px-2.5 text-[11.5px] border-black/10 dark:border-white/10"
+            onClick={() => onViewContent(entry)}
+          >
+            {t('dashboard:recentTokenHistory.viewContent')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+});
+
 function formatUsageTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return timestamp;
@@ -376,7 +448,11 @@ function formatUsageTimestamp(timestamp: string): string {
   }).format(date);
 }
 
-function UsageBarChart({
+/**
+ * Optimization: UsageBarChart is memoized to prevent expensive re-renders
+ * when pagination state changes in the parent component.
+ */
+const UsageBarChart = memo(function UsageBarChart({
   groups,
   emptyLabel,
   totalLabel,
@@ -464,11 +540,13 @@ function UsageBarChart({
       ))}
     </div>
   );
-}
+});
 
-export default Models;
-
-function UsageContentPopup({
+/**
+ * Optimization: UsageContentPopup is memoized to isolate its internal state
+ * and prevent unnecessary re-renders.
+ */
+const UsageContentPopup = memo(function UsageContentPopup({
   entry,
   onClose,
   title,
@@ -514,4 +592,6 @@ function UsageContentPopup({
       </div>
     </div>
   );
-}
+});
+
+export default Models;
