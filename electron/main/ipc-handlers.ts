@@ -92,13 +92,14 @@ type AppResponse = {
 export function registerIpcHandlers(
   gatewayManager: GatewayManager,
   clawHubService: ClawHubService,
-  mainWindow: BrowserWindow
+  mainWindow: BrowserWindow,
+  apiToken: string,
 ): void {
   // Unified request protocol (non-breaking: legacy channels remain available)
   registerUnifiedRequestHandlers(gatewayManager);
 
   // Host API proxy handlers
-  registerHostApiProxyHandlers();
+  registerHostApiProxyHandlers(apiToken);
 
   // Gateway handlers
   registerGatewayHandlers(gatewayManager, mainWindow);
@@ -162,7 +163,11 @@ type HostApiFetchRequest = {
   body?: unknown;
 };
 
-function registerHostApiProxyHandlers(): void {
+function registerHostApiProxyHandlers(apiToken: string): void {
+  ipcMain.handle('hostapi:getToken', () => {
+    return apiToken;
+  });
+
   ipcMain.handle('hostapi:fetch', async (_, request: HostApiFetchRequest) => {
     try {
       const path = typeof request?.path === 'string' ? request.path : '';
@@ -171,7 +176,10 @@ function registerHostApiProxyHandlers(): void {
       }
 
       const method = (request.method || 'GET').toUpperCase();
-      const headers: Record<string, string> = { ...(request.headers || {}) };
+      const headers: Record<string, string> = {
+        ...(request.headers || {}),
+        Authorization: `Bearer ${apiToken}`,
+      };
       let body: string | undefined;
 
       if (request.body !== undefined && request.body !== null) {
