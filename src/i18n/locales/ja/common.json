@@ -35,7 +35,9 @@
         "restart": "再起動",
         "show": "表示",
         "hide": "非表示",
-        "clear": "クリア"
+        "clear": "クリア",
+        "expand": "展開",
+        "collapse": "折りたたむ"
     },
     "status": {
         "running": "実行中",

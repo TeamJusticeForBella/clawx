@@ -35,7 +35,9 @@
         "restart": "Restart",
         "show": "Show",
         "hide": "Hide",
-        "clear": "Clear"
+        "clear": "Clear",
+        "expand": "Expand",
+        "collapse": "Collapse"
     },
     "status": {
         "running": "Running",
