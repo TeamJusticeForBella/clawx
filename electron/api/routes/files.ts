@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { dialog, nativeImage } from 'electron';
 import crypto from 'node:crypto';
 import { extname, join } from 'node:path';
+import { isSafePath } from '../../utils/shell-security';
 import { homedir } from 'node:os';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
@@ -84,6 +85,13 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/stage-paths' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ filePaths: string[] }>(req);
+
+      // Security: Validate all paths before any filesystem operations
+      if (!Array.isArray(body.filePaths) || body.filePaths.some(fp => !isSafePath(fp))) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       const fsP = await import('node:fs/promises');
       await fsP.mkdir(OUTBOUND_DIR, { recursive: true });
       const results = [];
@@ -138,6 +146,13 @@ export async function handleFileRoutes(
   if (url.pathname === '/api/files/thumbnails' && req.method === 'POST') {
     try {
       const body = await parseJsonBody<{ paths: Array<{ filePath: string; mimeType: string }> }>(req);
+
+      // Security: Validate all paths before any filesystem operations
+      if (!Array.isArray(body.paths) || body.paths.some(p => !isSafePath(p.filePath))) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       const fsP = await import('node:fs/promises');
       const results: Record<string, { preview: string | null; fileSize: number }> = {};
       for (const { filePath, mimeType } of body.paths) {
@@ -166,6 +181,13 @@ export async function handleFileRoutes(
         filePath?: string;
         defaultFileName: string;
       }>(req);
+
+      // Security: Validate source filePath if provided
+      if (body.filePath && !isSafePath(body.filePath)) {
+        sendJson(res, 403, { success: false, error: 'Forbidden: Path is outside of allowed directories' });
+        return true;
+      }
+
       const ext = body.defaultFileName.includes('.')
         ? body.defaultFileName.split('.').pop()!
         : (body.mimeType?.split('/')[1] || 'png');
