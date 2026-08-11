@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { PORTS } from '../../utils/config';
 import { buildOpenClawControlUiUrl } from '../../utils/openclaw-control-ui';
+import { isSafePath } from '../../utils/shell-security';
 import { getSetting } from '../../utils/store';
 import type { HostApiContext } from '../context';
 import { parseJsonBody, sendJson } from '../route-utils';
@@ -94,6 +95,7 @@ export async function handleGatewayRoutes(
       if (body.media && body.media.length > 0) {
         const fsP = await import('node:fs/promises');
         for (const m of body.media) {
+          if (!isSafePath(m.filePath)) continue;
           fileReferences.push(`[media attached: ${m.filePath} (${m.mimeType}) | ${m.filePath}]`);
           if (VISION_MIME_TYPES.has(m.mimeType)) {
             const fileBuffer = await fsP.readFile(m.filePath);

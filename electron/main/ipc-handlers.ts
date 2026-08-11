@@ -7,6 +7,7 @@ import {
   safeOpenExternal,
   safeOpenPath,
   safeShowItemInFolder,
+  isSafePath,
 } from '../utils/shell-security';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -1240,6 +1241,10 @@ function registerGatewayHandlers(
       if (params.media && params.media.length > 0) {
         const fsP = await import('fs/promises');
         for (const m of params.media) {
+          if (!isSafePath(m.filePath)) {
+            logger.warn(`[chat:sendWithMedia] Blocked attempt to access unsafe path: ${m.filePath}`);
+            continue;
+          }
           const exists = await fsP.access(m.filePath).then(() => true, () => false);
           logger.info(`[chat:sendWithMedia] Processing file: ${m.fileName} (${m.mimeType}), path: ${m.filePath}, exists: ${exists}, isVision: ${VISION_MIME_TYPES.has(m.mimeType)}`);
 
@@ -2320,6 +2325,10 @@ function registerFileHandlers(): void {
 
     const results = [];
     for (const filePath of filePaths) {
+      if (!isSafePath(filePath)) {
+        logger.warn(`[file:stage] Blocked attempt to stage unsafe path: ${filePath}`);
+        continue;
+      }
       const id = crypto.randomUUID();
       const ext = extname(filePath);
       const stagedPath = join(OUTBOUND_DIR, `${id}${ext}`);
@@ -2390,6 +2399,10 @@ function registerFileHandlers(): void {
 
       const fsP = await import('fs/promises');
       if (params.filePath) {
+        if (!isSafePath(params.filePath)) {
+          logger.warn(`[media:saveImage] Blocked attempt to save unsafe path: ${params.filePath}`);
+          return { success: false, error: 'Blocked: Unsafe path' };
+        }
         try {
           await fsP.access(params.filePath);
           await fsP.copyFile(params.filePath, result.filePath);
@@ -2412,6 +2425,11 @@ function registerFileHandlers(): void {
     const fsP = await import('fs/promises');
     const results: Record<string, { preview: string | null; fileSize: number }> = {};
     for (const { filePath, mimeType } of paths) {
+      if (!isSafePath(filePath)) {
+        logger.warn(`[media:getThumbnails] Blocked attempt to access unsafe path: ${filePath}`);
+        results[filePath] = { preview: null, fileSize: 0 };
+        continue;
+      }
       try {
         const s = await fsP.stat(filePath);
         let preview: string | null = null;
@@ -2527,6 +2545,11 @@ function registerSessionHandlers(): void {
 
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       logger.info(`[session:delete] file: ${resolvedSrcPath}`);
+
+      if (!isSafePath(resolvedSrcPath)) {
+        logger.warn(`[session:delete] Blocked attempt to delete unsafe path: ${resolvedSrcPath}`);
+        return { success: false, error: 'Blocked: Unsafe path' };
+      }
 
       // ── Step 2: rename the JSONL file ──
       try {
