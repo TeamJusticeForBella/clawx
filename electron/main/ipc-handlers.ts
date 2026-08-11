@@ -4,6 +4,7 @@
  */
 import { ipcMain, BrowserWindow, dialog, app, nativeImage } from 'electron';
 import {
+  isSafePath,
   safeOpenExternal,
   safeOpenPath,
   safeShowItemInFolder,
@@ -2523,6 +2524,11 @@ function registerSessionHandlers(): void {
       if (!resolvedSrcPath) {
         if (!uuidFileName!.endsWith('.jsonl')) uuidFileName = `${uuidFileName}.jsonl`;
         resolvedSrcPath = join(sessionsDir, uuidFileName!);
+      }
+
+      if (!isSafePath(resolvedSrcPath)) {
+        logger.warn(`[session:delete] Blocked attempt to delete unsafe path: ${resolvedSrcPath}`);
+        return { success: false, error: `Blocked: Path is outside of allowed directories` };
       }
 
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
