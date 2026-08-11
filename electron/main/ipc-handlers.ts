@@ -4,6 +4,7 @@
  */
 import { ipcMain, BrowserWindow, dialog, app, nativeImage } from 'electron';
 import {
+  isSafePath,
   safeOpenExternal,
   safeOpenPath,
   safeShowItemInFolder,
@@ -1240,6 +1241,12 @@ function registerGatewayHandlers(
       if (params.media && params.media.length > 0) {
         const fsP = await import('fs/promises');
         for (const m of params.media) {
+          // Security: Validate file path to prevent unauthorized local file access
+          if (!isSafePath(m.filePath)) {
+            logger.warn(`[chat:sendWithMedia] Blocked attempt to send file from unsafe path: ${m.filePath}`);
+            continue;
+          }
+
           const exists = await fsP.access(m.filePath).then(() => true, () => false);
           logger.info(`[chat:sendWithMedia] Processing file: ${m.fileName} (${m.mimeType}), path: ${m.filePath}, exists: ${exists}, isVision: ${VISION_MIME_TYPES.has(m.mimeType)}`);
 
@@ -2390,6 +2397,11 @@ function registerFileHandlers(): void {
 
       const fsP = await import('fs/promises');
       if (params.filePath) {
+        // Security: Validate source path to prevent path traversal
+        if (!isSafePath(params.filePath)) {
+          logger.warn(`[media:saveImage] Blocked attempt to save from unsafe source path: ${params.filePath}`);
+          return { success: false, error: 'Blocked: Source path is outside of allowed directories' };
+        }
         try {
           await fsP.access(params.filePath);
           await fsP.copyFile(params.filePath, result.filePath);
@@ -2412,6 +2424,12 @@ function registerFileHandlers(): void {
     const fsP = await import('fs/promises');
     const results: Record<string, { preview: string | null; fileSize: number }> = {};
     for (const { filePath, mimeType } of paths) {
+      // Security: Validate file path to prevent sensitive data exposure
+      if (!isSafePath(filePath)) {
+        logger.warn(`[media:getThumbnails] Blocked attempt to read from unsafe path: ${filePath}`);
+        results[filePath] = { preview: null, fileSize: 0 };
+        continue;
+      }
       try {
         const s = await fsP.stat(filePath);
         let preview: string | null = null;
@@ -2523,6 +2541,12 @@ function registerSessionHandlers(): void {
       if (!resolvedSrcPath) {
         if (!uuidFileName!.endsWith('.jsonl')) uuidFileName = `${uuidFileName}.jsonl`;
         resolvedSrcPath = join(sessionsDir, uuidFileName!);
+      }
+
+      // Security: Validate session path to prevent unauthorized file deletion/renaming
+      if (!isSafePath(resolvedSrcPath)) {
+        logger.warn(`[session:delete] Blocked attempt to delete unsafe session path: ${resolvedSrcPath}`);
+        return { success: false, error: 'Blocked: Session path is outside of allowed directories' };
       }
 
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
