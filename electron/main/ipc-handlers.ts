@@ -4,6 +4,7 @@
  */
 import { ipcMain, BrowserWindow, dialog, app, nativeImage } from 'electron';
 import {
+  isSafePath,
   safeOpenExternal,
   safeOpenPath,
   safeShowItemInFolder,
@@ -2390,6 +2391,9 @@ function registerFileHandlers(): void {
 
       const fsP = await import('fs/promises');
       if (params.filePath) {
+        if (!isSafePath(params.filePath)) {
+          return { success: false, error: 'Blocked: Source path is outside of allowed directories' };
+        }
         try {
           await fsP.access(params.filePath);
           await fsP.copyFile(params.filePath, result.filePath);
@@ -2527,6 +2531,10 @@ function registerSessionHandlers(): void {
 
       const dstPath = resolvedSrcPath.replace(/\.jsonl$/, '.deleted.jsonl');
       logger.info(`[session:delete] file: ${resolvedSrcPath}`);
+
+      if (!isSafePath(resolvedSrcPath)) {
+        return { success: false, error: `Blocked: Unsafe session path: ${resolvedSrcPath}` };
+      }
 
       // ── Step 2: rename the JSONL file ──
       try {
