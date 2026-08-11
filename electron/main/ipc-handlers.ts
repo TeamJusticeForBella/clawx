@@ -153,6 +153,15 @@ export function registerIpcHandlers(
 
   // File staging handlers (upload/send separation)
   registerFileHandlers();
+
+  // Host API handlers
+  registerHostApiHandlers();
+}
+
+function registerHostApiHandlers(): void {
+  ipcMain.handle('hostapi:getToken', async () => {
+    return await getSetting('hostApiToken');
+  });
 }
 
 type HostApiFetchRequest = {
@@ -172,6 +181,13 @@ function registerHostApiProxyHandlers(): void {
 
       const method = (request.method || 'GET').toUpperCase();
       const headers: Record<string, string> = { ...(request.headers || {}) };
+
+      // Inject Host API token
+      const hostApiToken = await getSetting('hostApiToken');
+      if (hostApiToken) {
+        headers.Authorization = `Bearer ${hostApiToken}`;
+      }
+
       let body: string | undefined;
 
       if (request.body !== undefined && request.body !== null) {
